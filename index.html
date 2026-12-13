@@ -138,6 +138,7 @@ function loadRepo(c){
 function setCity(c){city=c;sel=null;document.getElementById("city").value=c;fit();return kvGet("map:"+c).then(function(d){if(d)D[c]=d;render();return loadRepo(c)})}
 function parse(txt){
  var j=JSON.parse(txt),P=[],R=[];
+ if(j.p&&j.r)return{p:j.p,r:j.r};
  (j.elements||[]).forEach(function(e){
   var t=e.tags||{};
   if(e.type==="way"&&t.highway&&e.geometry){R.push(e.geometry.map(function(g){return[+g.lat.toFixed(5),+g.lon.toFixed(5)]}));return}
