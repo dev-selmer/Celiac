@@ -46,6 +46,7 @@ h2 .d{margin-left:auto;font-size:13px;font-weight:400;color:var(--mut);white-spa
 <div class="chips"><button id="fg" class="on">Bezlepkové</button><button id="fa" class="on">Zaujímavosti</button></div>
 <div class="leg"><span><b>★</b> 100 % bezlepkové</span><span><b>◐</b> celiac menu, overiť</span><span><b>○</b> len možnosti</span><span><b>■</b> obchod</span><span><b>◆</b> zaujímavosť</span></div>
 <div id="list"></div>
+<div class="stat">Mapové dáta © prispievatelia OpenStreetMap (ODbL).</div>
 </div>
 <script>
 var C={ke:{n:"Košice",c:[48.7164,21.2611]},du:{n:"Dublin",c:[53.3441,-6.2675]}};
@@ -130,7 +131,11 @@ function list(){
  if(me)st.appendChild(document.createTextNode(" Poloha zapnutá."));
 }
 function render(){draw();list()}
-function setCity(c){city=c;sel=null;document.getElementById("city").value=c;fit();return kvGet("map:"+c).then(function(d){if(d)D[c]=d;render()})}
+function loadRepo(c){
+ if(D[c]&&D[c].src==="manual")return Promise.resolve();
+ return fetch("data/"+c+".json").then(function(r){if(!r.ok)throw 0;return r.text()}).then(function(t){var d=parse(t);d.src="repo";D[c]=d;kvSet("map:"+c,d);if(c===city)render()}).catch(function(){});
+}
+function setCity(c){city=c;sel=null;document.getElementById("city").value=c;fit();return kvGet("map:"+c).then(function(d){if(d)D[c]=d;render();return loadRepo(c)})}
 function parse(txt){
  var j=JSON.parse(txt),P=[],R=[];
  (j.elements||[]).forEach(function(e){
@@ -147,7 +152,7 @@ function parse(txt){
 document.getElementById("imp").onclick=function(){document.getElementById("file").click()};
 document.getElementById("file").onchange=function(){
  var f=this.files[0];if(!f)return;var rd=new FileReader(),st=document.getElementById("stat");
- rd.onload=function(){try{var d=parse(rd.result);kvSet("map:"+city,d).then(function(){D[city]=d;render();st.textContent="Nahraté pre "+C[city].n+": "+d.p.length+" miest, "+d.r.length+" ulíc."})}catch(e){st.textContent="Súbor sa nepodarilo načítať. Použi export „raw OSM data“ (JSON)."}};
+ rd.onload=function(){try{var d=parse(rd.result);d.src="manual";kvSet("map:"+city,d).then(function(){D[city]=d;render();st.textContent="Nahraté pre "+C[city].n+": "+d.p.length+" miest, "+d.r.length+" ulíc."})}catch(e){st.textContent="Súbor sa nepodarilo načítať. Použi export „raw OSM data“ (JSON)."}};
  rd.readAsText(f);this.value="";
 };
 document.getElementById("city").innerHTML=Object.keys(C).map(function(k){return"<option value='"+k+"'>"+C[k].n+"</option>"}).join("");
@@ -185,7 +190,7 @@ cv.addEventListener("pointercancel",function(e){delete ptr[e.pointerId]});
 cv.addEventListener("wheel",function(e){e.preventDefault();V.s=Math.min(2e6,Math.max(3000,V.s*(e.deltaY<0?1.15:.87)));draw()},{passive:false});
 window.addEventListener("resize",draw);
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js");
-setCity("ke");
+setCity("ke").then(function(){Object.keys(C).forEach(function(k){if(k!==city)kvGet("map:"+k).then(function(d){if(d)D[k]=d;loadRepo(k)})})});
 </script>
 </body>
 </html>
