@@ -109,6 +109,25 @@ function roads(){
  for(var c=0;c<3;c++){octx.lineWidth=[2.4,1.6,1][c]*z;octx.beginPath();
   for(var i=0;i<R.length;i++){if((RC[i]==null?2:RC[i])!==c)continue;var l=R[i];for(var j=0;j<l.length;j++){var x=OW/2+(l[j][1]*K-rv.x)*rv.s,y=OH/2-(l[j][0]-rv.y)*rv.s;j?octx.lineTo(x,y):octx.moveTo(x,y)}}
   octx.stroke()}
+ if(Dd.rn&&Dd.rn.length){
+  octx.font="10.5px system-ui";octx.textAlign="center";octx.textBaseline="middle";octx.lineJoin="round";
+  var G={},mu=css("--mut"),bg=css("--card"),lim=V.s>30000?3:2;
+  for(var ps=0;ps<lim;ps++)for(var i=0;i<R.length;i++){
+   var nm=Dd.rn[i];if(!nm||(RC[i]==null?2:RC[i])!==ps)continue;
+   var l=R[i];if(l.length<2)continue;
+   var m=l.length>>1,a=l[m-1>=0?m-1:0],b=l[m+1<l.length?m+1:l.length-1],f=l[0],e=l[l.length-1];
+   var tw=nm.length*5.6,ex=(e[1]-f[1])*K*rv.s,ey=(e[0]-f[0])*rv.s;
+   if(Math.sqrt(ex*ex+ey*ey)<tw+12)continue;
+   var x1=OW/2+(a[1]*K-rv.x)*rv.s,y1=OH/2-(a[0]-rv.y)*rv.s,x2=OW/2+(b[1]*K-rv.x)*rv.s,y2=OH/2-(b[0]-rv.y)*rv.s,cx=(x1+x2)/2,cy=(y1+y2)/2;
+   if(cx<0||cy<0||cx>OW||cy>OH)continue;
+   var gx=Math.floor(cx/120),gy=Math.floor(cy/16),ok=true;
+   for(var u=-1;u<=1&&ok;u++)for(var w=-1;w<=1&&ok;w++){var q=G[(gx+u)+","+(gy+w)];if(q)for(var z=0;z<q.length;z++){var o=q[z];if(o.n===nm&&Math.abs(o.x-cx)+Math.abs(o.y-cy)<260){ok=false;break}if(Math.abs(o.x-cx)<(o.w+tw)/2+4&&Math.abs(o.y-cy)<14){ok=false;break}}}
+   if(!ok)continue;
+   (G[gx+","+gy]=G[gx+","+gy]||[]).push({x:cx,y:cy,w:tw,n:nm});
+   var an=Math.atan2(y2-y1,x2-x1);if(an>Math.PI/2)an-=Math.PI;else if(an<-Math.PI/2)an+=Math.PI;
+   octx.save();octx.translate(cx,cy);octx.rotate(an);octx.strokeStyle=bg;octx.lineWidth=3;octx.strokeText(nm,0,0);octx.fillStyle=mu;octx.fillText(nm,0,0);octx.restore();
+  }
+ }
 }
 function draw(){
  var d=window.devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;
@@ -170,19 +189,19 @@ function list(){
 }
 function render(){draw();list()}
 function parse(txt){
- var j=JSON.parse(txt),P=[],R=[],RC=[];
- if(j.p&&j.r)return{p:j.p,r:j.r,rc:j.rc||[]};
+ var j=JSON.parse(txt),P=[],R=[],RC=[],RN=[];
+ if(j.p&&j.r)return{p:j.p,r:j.r,rc:j.rc||[],rn:j.rn||[]};
  var CL={motorway:0,trunk:0,primary:0,secondary:0,tertiary:1};
  (j.elements||[]).forEach(function(e){
   var t=e.tags||{};
-  if(e.type==="way"&&t.highway&&e.geometry){R.push(e.geometry.map(function(g){return[+g.lat.toFixed(5),+g.lon.toFixed(5)]}));RC.push(CL[t.highway]==null?2:CL[t.highway]);return}
+  if(e.type==="way"&&t.highway&&e.geometry){R.push(e.geometry.map(function(g){return[+g.lat.toFixed(5),+g.lon.toFixed(5)]}));RC.push(CL[t.highway]==null?2:CL[t.highway]);RN.push(t.name||"");return}
   var la=e.lat!=null?e.lat:(e.center&&e.center.lat),lo=e.lon!=null?e.lon:(e.center&&e.center.lon);
   if(la==null||!t.name)return;
   var g=t["diet:gluten_free"],ad=((t["addr:street"]||"")+" "+(t["addr:housenumber"]||"")).trim(),wp=/^[a-z]{2,3}:/.test(t.wikipedia||"")?t.wikipedia:"";
   if(g==="only"||g==="yes")P.push({n:t.name,t:g==="only"?"g":"s",la:la,lo:lo,k:(t.cuisine||t.amenity||"").replace(/[_;]/g," "),a:ad,h:t.opening_hours||"",m:"Podľa OpenStreetMap, nezávisle neoverené."});
   else if(t.tourism)P.push({n:t.name,t:"a",la:la,lo:lo,k:t.tourism,a:ad,h:t.opening_hours||"",m:t["description:sk"]||t.description||"",wp:wp});
  });
- return{p:P,r:R,rc:RC};
+ return{p:P,r:R,rc:RC,rn:RN};
 }
 function loadRepo(c){
  if(D[c]&&D[c].src==="manual")return Promise.resolve();
