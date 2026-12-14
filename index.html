@@ -7,8 +7,8 @@
 <meta name="theme-color" content="#1f7a5a">
 <link rel="manifest" href="manifest.webmanifest">
 <style>
-:root{--bg:#faf8f4;--fg:#222;--mut:#6b6b66;--card:#fff;--line:#e4e0d8;--acc:#1f7a5a;--me:#2f6fe4;--road:#cfcabd}
-@media (prefers-color-scheme:dark){:root{--bg:#161614;--fg:#eeece6;--mut:#a09e96;--card:#222220;--line:#3a3a36;--acc:#4cc48a;--me:#6f9bff;--road:#4a4a44;color-scheme:dark}}
+:root{--bg:#faf8f4;--fg:#222;--mut:#6b6b66;--card:#fff;--line:#e4e0d8;--acc:#1f7a5a;--me:#2f6fe4;--road:#cfcabd;--bld:#e9e5da;--grn:#dcebd5;--wat:#cfe0ee}
+@media (prefers-color-scheme:dark){:root{--bg:#161614;--fg:#eeece6;--mut:#a09e96;--card:#222220;--line:#3a3a36;--acc:#4cc48a;--me:#6f9bff;--road:#4a4a44;--bld:#2d2d29;--grn:#24332a;--wat:#223445;color-scheme:dark}}
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
 body{display:flex;flex-direction:column;background:var(--bg);color:var(--fg);font:16px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -17,9 +17,10 @@ canvas{width:100%;height:100%;display:block;touch-action:none}
 select,.b{position:absolute;top:8px;font:inherit;font-size:15px;border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:10px;padding:7px 10px}
 select{left:8px}
 .b{cursor:pointer;line-height:1}
-#loc{right:8px}#imp{right:56px}#rst{right:104px}
-#pop{position:absolute;left:8px;right:8px;bottom:8px;max-height:72%;overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;box-shadow:0 4px 18px rgba(0,0,0,.3)}
-#pop[hidden]{display:none}
+#loc{right:8px}#imp{right:56px}#rst{right:104px}#full{left:8px;top:52px}#cmp{left:8px;top:96px}
+.fs #sheet{display:none}.fs #map{flex:1 1 auto;border-bottom:0}
+#pop{position:absolute;left:8px;right:8px;bottom:8px;max-height:62%;overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;box-shadow:0 4px 18px rgba(0,0,0,.3)}
+#pop[hidden]{display:none}#pop.c ul{display:none}#pop.c .ph img{width:44px;height:44px}#pop.c{padding:8px 12px}
 #px{position:absolute;top:6px;right:8px;border:0;background:none;color:var(--mut);font-size:22px;line-height:1;padding:4px 8px}
 .ph{display:flex;gap:10px;align-items:center;padding-right:28px}
 .ph img{width:64px;height:64px;object-fit:cover;border-radius:10px;flex:none}
@@ -48,7 +49,7 @@ li.w{border-left:3px solid var(--acc);padding-left:6px;margin-left:-6px;list-sty
 </style>
 </head>
 <body>
-<div id="map"><canvas id="cv"></canvas><select id="city"></select><button class="b" id="rst" aria-label="Znova stiahnuť dáta">↻</button><button class="b" id="imp" aria-label="Nahrať dáta mesta">⬆</button><button class="b" id="loc" aria-label="Moja poloha">📍</button>
+<div id="map"><canvas id="cv"></canvas><select id="city"></select><button class="b" id="rst" aria-label="Znova stiahnuť dáta">↻</button><button class="b" id="imp" aria-label="Nahrať dáta mesta">⬆</button><button class="b" id="loc" aria-label="Moja poloha">📍</button><button class="b" id="full" aria-label="Celá mapa">⤢</button><button class="b" id="cmp" aria-label="Sever" style="display:none">▲</button>
 <div id="pop" hidden><button id="px" aria-label="Zavrieť">×</button><div id="pc"></div></div></div>
 <input type="file" id="file" accept=".json,.osm,.txt,application/json" hidden>
 <div id="sheet">
@@ -73,7 +74,7 @@ var RV={"+":"dobré.","~":"prevažne dobré, ale s výhradou.","?":"málo údajo
 var TL={attraction:"pamätihodnosť",museum:"múzeum",gallery:"galéria",viewpoint:"vyhliadka"};
 var KD=[[/alžbet|elisabeth/i,"Najväčší gotický chrám na Slovensku, dominanta Hlavnej ulice."],[/spievaj|singing/i,"Hudobná fontána pred Štátnym divadlom."],[/urban/i,"Zvonica pri dóme sv. Alžbety."],[/jakab/i,"Neogotický palác z konca 19. storočia."],[/botanick|botanic/i,"Botanická záhrada."]];
 var TN={g:"100 % bezlepkové",y:"Celiac menu, overiť prípravu",s:"Len možnosti, riziko neznáme",b:"Obchod",a:"Zaujímavosť"},SY={g:"★",y:"◐",s:"○",b:"■",a:"◆"};
-var city="ke",D={},U={},me=null,sel=null,fg=1,fa=1,showH=0,V={x:0,y:0,s:1},K=1,hits=[],ptr={},dirty=true,rv=null,raf=0,tm=0;
+var city="ke",D={},U={},me=null,sel=null,fg=1,fa=1,showH=0,V={x:0,y:0,s:1},K=1,hits=[],ptr={},dirty=true,rv=null,raf=0,tm=0,B=0,popX=false;
 try{U=JSON.parse(localStorage.getItem("u")||"{}")}catch(e){}
 var cv=document.getElementById("cv"),ctx=cv.getContext("2d"),off=document.createElement("canvas"),octx=off.getContext("2d");
 function $(i){return document.getElementById(i)}
@@ -101,30 +102,38 @@ function mark(t,x,y){
  else if(t==="b"){ctx.fillRect(x-7,y-7,14,14)}
  else{ctx.fillStyle=css("--mut");ctx.moveTo(x,y-7);ctx.lineTo(x+6,y);ctx.lineTo(x,y+7);ctx.lineTo(x-6,y);ctx.closePath();ctx.fill()}
 }
+function pt(la,lo){var dx=(lo*K-V.x)*V.s,dy=-(la-V.y)*V.s,c=Math.cos(B),n=Math.sin(B);return[cv.clientWidth/2+dx*c-dy*n,cv.clientHeight/2+dx*n+dy*c]}
 function roads(){
  var d=window.devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight,OW=W*2,OH=H*2,Dd=D[city]||{},R=Dd.r||[],RC=Dd.rc||[];
  off.width=OW*d;off.height=OH*d;octx.setTransform(d,0,0,d,0,0);
- rv={x:V.x,y:V.y,s:V.s};
- var z=Math.max(.8,Math.min(2.5,V.s/14000));octx.strokeStyle=css("--road");octx.lineJoin="round";
+ rv={x:V.x,y:V.y,s:V.s,b:B};
+ var cs=Math.cos(B),sn=Math.sin(B),s=V.s;
+ function P(la,lo){var dx=(lo*K-rv.x)*s,dy=-(la-rv.y)*s;return[OW/2+dx*cs-dy*sn,OH/2+dx*sn+dy*cs]}
+ function poly(L,fill){octx.beginPath();for(var i=0;i<L.length;i++){var l=L[i];for(var j=0;j<l.length;j++){var q=P(l[j][0],l[j][1]);j?octx.lineTo(q[0],q[1]):octx.moveTo(q[0],q[1])}if(fill)octx.closePath()}if(fill)octx.fill();else octx.stroke()}
+ octx.lineJoin="round";
+ if(Dd.pk&&Dd.pk.length){octx.fillStyle=css("--grn");poly(Dd.pk,1)}
+ if(Dd.wt&&Dd.wt.length){octx.fillStyle=css("--wat");poly(Dd.wt,1)}
+ if(Dd.wl&&Dd.wl.length){octx.strokeStyle=css("--wat");octx.lineWidth=Math.max(2,s/111000*12);poly(Dd.wl,0)}
+ if(Dd.b&&Dd.b.length){octx.fillStyle=css("--bld");poly(Dd.b,1)}
+ var z=Math.max(.8,Math.min(2.5,s/14000));octx.strokeStyle=css("--road");
  for(var c=0;c<3;c++){octx.lineWidth=[2.4,1.6,1][c]*z;octx.beginPath();
-  for(var i=0;i<R.length;i++){if((RC[i]==null?2:RC[i])!==c)continue;var l=R[i];for(var j=0;j<l.length;j++){var x=OW/2+(l[j][1]*K-rv.x)*rv.s,y=OH/2-(l[j][0]-rv.y)*rv.s;j?octx.lineTo(x,y):octx.moveTo(x,y)}}
+  for(var i=0;i<R.length;i++){if((RC[i]==null?2:RC[i])!==c)continue;var l=R[i];for(var j=0;j<l.length;j++){var q=P(l[j][0],l[j][1]);j?octx.lineTo(q[0],q[1]):octx.moveTo(q[0],q[1])}}
   octx.stroke()}
  if(Dd.rn&&Dd.rn.length){
-  octx.font="10.5px system-ui";octx.textAlign="center";octx.textBaseline="middle";octx.lineJoin="round";
-  var G={},mu=css("--mut"),bg=css("--card"),lim=V.s>30000?3:2;
+  octx.font="10.5px system-ui";octx.textAlign="center";octx.textBaseline="middle";
+  var G={},mu=css("--mut"),bg=css("--card"),lim=s>30000?3:2;
   for(var ps=0;ps<lim;ps++)for(var i=0;i<R.length;i++){
    var nm=Dd.rn[i];if(!nm||(RC[i]==null?2:RC[i])!==ps)continue;
    var l=R[i];if(l.length<2)continue;
-   var m=l.length>>1,a=l[m-1>=0?m-1:0],b=l[m+1<l.length?m+1:l.length-1],f=l[0],e=l[l.length-1];
-   var tw=nm.length*5.6,ex=(e[1]-f[1])*K*rv.s,ey=(e[0]-f[0])*rv.s;
-   if(Math.sqrt(ex*ex+ey*ey)<tw+12)continue;
-   var x1=OW/2+(a[1]*K-rv.x)*rv.s,y1=OH/2-(a[0]-rv.y)*rv.s,x2=OW/2+(b[1]*K-rv.x)*rv.s,y2=OH/2-(b[0]-rv.y)*rv.s,cx=(x1+x2)/2,cy=(y1+y2)/2;
+   var m=l.length>>1,a=l[m-1>=0?m-1:0],b=l[m+1<l.length?m+1:l.length-1],f=P(l[0][0],l[0][1]),e=P(l[l.length-1][0],l[l.length-1][1]);
+   var tw=nm.length*5.6;if(Math.hypot(e[0]-f[0],e[1]-f[1])<tw+12)continue;
+   var A=P(a[0],a[1]),Q=P(b[0],b[1]),cx=(A[0]+Q[0])/2,cy=(A[1]+Q[1])/2;
    if(cx<0||cy<0||cx>OW||cy>OH)continue;
    var gx=Math.floor(cx/120),gy=Math.floor(cy/16),ok=true;
-   for(var u=-1;u<=1&&ok;u++)for(var w=-1;w<=1&&ok;w++){var q=G[(gx+u)+","+(gy+w)];if(q)for(var z=0;z<q.length;z++){var o=q[z];if(o.n===nm&&Math.abs(o.x-cx)+Math.abs(o.y-cy)<260){ok=false;break}if(Math.abs(o.x-cx)<(o.w+tw)/2+4&&Math.abs(o.y-cy)<14){ok=false;break}}}
+   for(var u=-1;u<=1&&ok;u++)for(var w=-1;w<=1&&ok;w++){var q2=G[(gx+u)+","+(gy+w)];if(q2)for(var zz=0;zz<q2.length;zz++){var o=q2[zz];if(o.n===nm&&Math.abs(o.x-cx)+Math.abs(o.y-cy)<260){ok=false;break}if(Math.abs(o.x-cx)<(o.w+tw)/2+4&&Math.abs(o.y-cy)<14){ok=false;break}}}
    if(!ok)continue;
    (G[gx+","+gy]=G[gx+","+gy]||[]).push({x:cx,y:cy,w:tw,n:nm});
-   var an=Math.atan2(y2-y1,x2-x1);if(an>Math.PI/2)an-=Math.PI;else if(an<-Math.PI/2)an+=Math.PI;
+   var an=Math.atan2(Q[1]-A[1],Q[0]-A[0]);if(an>Math.PI/2)an-=Math.PI;else if(an<-Math.PI/2)an+=Math.PI;
    octx.save();octx.translate(cx,cy);octx.rotate(an);octx.strokeStyle=bg;octx.lineWidth=3;octx.strokeText(nm,0,0);octx.fillStyle=mu;octx.fillText(nm,0,0);octx.restore();
   }
  }
@@ -133,16 +142,18 @@ function draw(){
  var d=window.devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;
  if(cv.width!==W*d||cv.height!==H*d){cv.width=W*d;cv.height=H*d;dirty=true}
  ctx.setTransform(d,0,0,d,0,0);ctx.clearRect(0,0,W,H);
- if(D[city]&&D[city].r&&D[city].r.length){
+ var Dd=D[city];
+ if(Dd&&((Dd.r&&Dd.r.length)||Dd.b||Dd.pk||Dd.wt)){
   if(dirty||!rv){roads();dirty=false}
-  var k=V.s/rv.s;ctx.drawImage(off,W/2-W*k+(rv.x-V.x)*V.s,H/2-H*k-(rv.y-V.y)*V.s,W*2*k,H*2*k);
+  var k=V.s/rv.s;ctx.save();ctx.translate(W/2,H/2);ctx.rotate(B);ctx.translate((rv.x-V.x)*V.s,-(rv.y-V.y)*V.s);ctx.rotate(-rv.b);ctx.scale(k,k);ctx.drawImage(off,-W,-H,W*2,H*2);ctx.restore();
  }
  hits=[];var mu=css("--mut"),fgc=css("--fg");
- vis().forEach(function(p){var x=sx(p.lo),y=sy(p.la);if(x<-20||y<-20||x>W+20||y>H+20)return;
+ vis().forEach(function(p){var q=pt(p.la,p.lo),x=q[0],y=q[1];if(x<-20||y<-20||x>W+20||y>H+20)return;
   hits.push({p:p,x:x,y:y});mark(p.t,x,y);
   if(sel===id(p)){ctx.strokeStyle=fgc;ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(x,y,16,0,7);ctx.stroke()}
   if(V.s>24000){ctx.fillStyle=mu;ctx.font="10px system-ui";ctx.fillText(p.n.slice(0,22),x+14,y+3)}});
- if(me){var x=sx(me.lo),y=sy(me.la);ctx.fillStyle="rgba(47,111,228,.2)";ctx.beginPath();ctx.arc(x,y,14,0,7);ctx.fill();ctx.fillStyle=css("--me");ctx.strokeStyle="#fff";ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,y,6,0,7);ctx.fill();ctx.stroke()}
+ if(me){var q=pt(me.la,me.lo),x=q[0],y=q[1];ctx.fillStyle="rgba(47,111,228,.2)";ctx.beginPath();ctx.arc(x,y,14,0,7);ctx.fill();ctx.fillStyle=css("--me");ctx.strokeStyle="#fff";ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,y,6,0,7);ctx.fill();ctx.stroke()}
+ var cm=$("cmp");cm.style.display=Math.abs(B)>0.03?"":"none";cm.style.transform="rotate("+(-B)+"rad)";
 }
 function view(){if(!raf)raf=requestAnimationFrame(function(){raf=0;draw()});clearTimeout(tm);tm=setTimeout(function(){dirty=true;draw()},160)}
 function save(){try{localStorage.setItem("u",JSON.stringify(U))}catch(e){}}
@@ -168,9 +179,10 @@ function show(p){
  pc.appendChild(ul);
  wiki(p,function(o){if(sel!==i)return;if(o.i){img.src=o.i;img.hidden=false}if(!own&&o.x)li("O mieste (Wikipédia)",short(o.x))});
  var a=el("div","acts"),n=el("a");n.href="geo:"+p.la+","+p.lo+"?q="+p.la+","+p.lo+"("+encodeURIComponent(p.n)+")";n.textContent="Navigovať";a.appendChild(n);
+ var b3=el("button");b3.textContent=popX?"Menej ▴":"Viac ▾";b3.onclick=function(){popX=!popX;$("pop").className=popX?"":"c";b3.textContent=popX?"Menej ▴":"Viac ▾"};a.appendChild(b3);
  var b1=el("button");b1.textContent="Overené dnes";b1.onclick=function(){var s2=U[i]=U[i]||{};s2.v=new Date().toLocaleDateString("sk-SK");save();show(p)};a.appendChild(b1);
  var b2=el("button");b2.textContent=u.x?"Obnoviť":"Zatvorené, skryť";b2.onclick=function(){var s2=U[i]=U[i]||{};s2.x=s2.x?0:1;save();$("pop").hidden=true;sel=null;render()};a.appendChild(b2);
- pc.appendChild(a);$("pop").hidden=false;draw();list();
+ pc.appendChild(a);$("pop").className=popX?"":"c";$("pop").hidden=false;draw();list();
 }
 function hide(){$("pop").hidden=true;sel=null;draw();list()}
 function list(){
@@ -189,19 +201,24 @@ function list(){
 }
 function render(){draw();list()}
 function parse(txt){
- var j=JSON.parse(txt),P=[],R=[],RC=[],RN=[];
- if(j.p&&j.r)return{p:j.p,r:j.r,rc:j.rc||[],rn:j.rn||[]};
+ var j=JSON.parse(txt),P=[],R=[],RC=[],RN=[],RB=[],PK=[],WT=[],WL=[];
+ if(j.p&&j.r)return{p:j.p,r:j.r,rc:j.rc||[],rn:j.rn||[],b:j.b,pk:j.pk,wt:j.wt,wl:j.wl};
  var CL={motorway:0,trunk:0,primary:0,secondary:0,tertiary:1};
  (j.elements||[]).forEach(function(e){
   var t=e.tags||{};
   if(e.type==="way"&&t.highway&&e.geometry){R.push(e.geometry.map(function(g){return[+g.lat.toFixed(5),+g.lon.toFixed(5)]}));RC.push(CL[t.highway]==null?2:CL[t.highway]);RN.push(t.name||"");return}
+  if(e.type==="way"&&e.geometry){var gm=e.geometry.map(function(g){return[+g.lat.toFixed(5),+g.lon.toFixed(5)]});
+   if(t.building){RB.push(gm);return}
+   if(t.natural==="water"||t.waterway==="riverbank"||t.waterway==="dock"){WT.push(gm);return}
+   if(t.leisure==="park"||t.leisure==="garden"||t.landuse==="grass"||t.landuse==="forest"||t.natural==="wood"){PK.push(gm);return}
+   if(t.waterway==="river"||t.waterway==="canal"||t.waterway==="stream"){WL.push(gm);return}}
   var la=e.lat!=null?e.lat:(e.center&&e.center.lat),lo=e.lon!=null?e.lon:(e.center&&e.center.lon);
   if(la==null||!t.name)return;
   var g=t["diet:gluten_free"],ad=((t["addr:street"]||"")+" "+(t["addr:housenumber"]||"")).trim(),wp=/^[a-z]{2,3}:/.test(t.wikipedia||"")?t.wikipedia:"";
   if(g==="only"||g==="yes")P.push({n:t.name,t:g==="only"?"g":"s",la:la,lo:lo,k:(t.cuisine||t.amenity||"").replace(/[_;]/g," "),a:ad,h:t.opening_hours||"",m:"Podľa OpenStreetMap, nezávisle neoverené."});
   else if(t.tourism)P.push({n:t.name,t:"a",la:la,lo:lo,k:t.tourism,a:ad,h:t.opening_hours||"",m:t["description:sk"]||t.description||"",wp:wp});
  });
- return{p:P,r:R,rc:RC,rn:RN};
+ return{p:P,r:R,rc:RC,rn:RN,b:RB,pk:PK,wt:WT,wl:WL};
 }
 function loadRepo(c){
  if(D[c]&&D[c].src==="manual")return Promise.resolve();
@@ -236,8 +253,10 @@ $("loc").onclick=function(){
 cv.addEventListener("pointerdown",function(e){cv.setPointerCapture(e.pointerId);ptr[e.pointerId]={x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY,t:Date.now()}});
 cv.addEventListener("pointermove",function(e){
  var p=ptr[e.pointerId];if(!p)return;var ks=Object.keys(ptr);
- if(ks.length===1){V.x-=(e.clientX-p.x)/V.s;V.y+=(e.clientY-p.y)/V.s}
- else if(ks.length===2){var o=ptr[ks[0]==e.pointerId?ks[1]:ks[0]],d0=Math.hypot(p.x-o.x,p.y-o.y),d1=Math.hypot(e.clientX-o.x,e.clientY-o.y);if(d0)V.s=Math.min(2e6,Math.max(3000,V.s*d1/d0))}
+ if(ks.length===1){var fx=e.clientX-p.x,fy=e.clientY-p.y,c=Math.cos(B),n=Math.sin(B);V.x-=(fx*c+fy*n)/V.s;V.y+=(-fx*n+fy*c)/V.s}
+ else if(ks.length===2){var o=ptr[ks[0]==e.pointerId?ks[1]:ks[0]],d0=Math.hypot(p.x-o.x,p.y-o.y),d1=Math.hypot(e.clientX-o.x,e.clientY-o.y);
+  if(d0)V.s=Math.min(2e6,Math.max(3000,V.s*d1/d0));
+  var da=Math.atan2(e.clientY-o.y,e.clientX-o.x)-Math.atan2(p.y-o.y,p.x-o.x);if(da>Math.PI)da-=2*Math.PI;if(da<-Math.PI)da+=2*Math.PI;B+=da;if(B>Math.PI)B-=2*Math.PI;if(B<-Math.PI)B+=2*Math.PI}
  p.x=e.clientX;p.y=e.clientY;view();
 });
 cv.addEventListener("pointerup",function(e){
@@ -251,6 +270,10 @@ cv.addEventListener("pointerup",function(e){
 cv.addEventListener("pointercancel",function(e){delete ptr[e.pointerId]});
 cv.addEventListener("wheel",function(e){e.preventDefault();V.s=Math.min(2e6,Math.max(3000,V.s*(e.deltaY<0?1.15:.87)));view()},{passive:false});
 window.addEventListener("resize",function(){dirty=true;draw()});
+$("cmp").onclick=function(){B=0;dirty=true;draw()};
+$("full").onclick=function(){document.body.classList.toggle("fs");try{localStorage.setItem("fs",document.body.classList.contains("fs")?"1":"0")}catch(e){}setTimeout(function(){dirty=true;draw()},60)};
+try{if(localStorage.getItem("fs")==="1")document.body.classList.add("fs")}catch(e){}
+if(window.ResizeObserver)new ResizeObserver(function(){dirty=true;draw()}).observe($("map"));
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js");
 setCity("ke").then(function(){Object.keys(C).forEach(function(k){if(k!==city)kvGet("map2:"+k).then(function(d){if(d&&d.p)D[k]=d;loadRepo(k)})})});
 </script>
