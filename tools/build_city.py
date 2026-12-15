@@ -158,7 +158,7 @@ def query(bb):
 
 def overpass(q):
     last = None
-    for a in range(3):
+    for a in range(ATT[0]):
         try:
             ix = (PREF[0] + a) % len(EP)
             req = urllib.request.Request(EP[ix], data=urllib.parse.urlencode({"data": q}).encode(), headers={"User-Agent": UA})
@@ -184,54 +184,84 @@ def probe():
             lines.append("FAIL %s %.1fs %r" % (ep, time.time() - t0, ex))
     os.makedirs("data", exist_ok=True); open("data/probe.txt", "w").write("\n".join(lines) + "\n"); print("\n".join(lines))
 
+MAXD = [1]; ATT = [3]
+
 def fetch_area(bb, out, depth):
     try:
         process(overpass(query(bb))["elements"], out); return True
     except Exception as ex:
         print("  zlyhalo:", str(ex)[:120], flush=True)
-        if depth < 1:
+        if depth < MAXD[0]:
             la, lo, la2, lo2 = bb; ml = (la + la2) / 2; mo = (lo + lo2) / 2; ok = True
             for sb in [(la, lo, ml, mo), (la, mo, ml, lo2), (ml, lo, la2, mo), (ml, mo, la2, lo2)]:
                 ok = fetch_area(sb, out, depth + 1) and ok
+                time.sleep(3)
             return ok
         return False
+
+def merge_tile(old, new):
+    seen = set(json.dumps([c, n, r]) for r, c, n in zip(old["r"], old["rc"], old["rn"]))
+    for r, c, n in zip(new["r"], new["rc"], new["rn"]):
+        k = json.dumps([c, n, r])
+        if k not in seen: seen.add(k); old["r"].append(r); old["rc"].append(c); old["rn"].append(n)
+    for L in ("b", "pk", "wt", "wl"):
+        sl = set(json.dumps(x) for x in old[L])
+        for x in new[L]:
+            j = json.dumps(x)
+            if j not in sl: sl.add(j); old[L].append(x)
+    sp = set((p["n"].lower(), round(p["la"], 3), round(p["lo"], 3)) for p in old["p"])
+    for p in new["p"]:
+        k = (p["n"].lower(), round(p["la"], 3), round(p["lo"], 3))
+        if k not in sp: sp.add(k); old["p"].append(p)
+    return old
+
+def write_tiles(d, out, merge):
+    os.makedirs(d, exist_ok=True)
+    for k, t in out.t.items():
+        if not any(t.values()): continue
+        fn = "%s/%s.json" % (d, k)
+        if merge and os.path.exists(fn): t = merge_tile(json.load(open(fn, encoding="utf-8")), t)
+        open(fn, "w", encoding="utf-8").write(json.dumps(t, ensure_ascii=False, separators=(",", ":")))
 
 def main():
     cid = sys.argv[1]
     if cid == "probe": return probe()
+    areas = None
+    if ":" in cid:
+        cid, al = cid.split(":", 1); areas = [int(x) for x in al.split(",") if x.strip()]
+        MAXD[0] = 2; ATT[0] = 5
     cities = json.load(open("data/cities.json"))
     c = next((x for x in cities if x["id"] == cid), None)
     if not c: sys.exit("Mesto %s nie je v data/cities.json" % cid)
-    out = Out()
+    out = Out(); incomplete = []
+    s, w, n, e = c["bbox"]; cs, cw = 2 * TH, 2 * TW
+    grid = []; la = math.floor(s / cs) * cs
+    while la < n:
+        lo = math.floor(w / cw) * cw
+        while lo < e: grid.append((la, lo)); lo += cw
+        la += cs
     if "--input" in sys.argv:
         process(json.load(open(sys.argv[sys.argv.index("--input") + 1]))["elements"], out)
     else:
-        s, w, n, e = c["bbox"]; cs, cw = 2 * TH, 2 * TW
-        la0 = math.floor(s / cs) * cs; fails = 0; total = 0
-        grid = []
-        la = la0
-        while la < n:
-            lo = math.floor(w / cw) * cw
-            while lo < e: grid.append((la, lo)); lo += cw
-            la += cs
-        print("Dlazdicovych oblasti:", len(grid), flush=True)
-        for i, (la, lo) in enumerate(grid):
-            print("Oblast %d/%d" % (i + 1, len(grid)), flush=True)
+        targets = list(enumerate(grid, 1)) if areas is None else [(i, grid[i - 1]) for i in areas if 1 <= i <= len(grid)]
+        print("Dlazdicovych oblasti:", len(targets), flush=True); fails = 0
+        for j, (i, (la, lo)) in enumerate(targets, 1):
+            print("Oblast %d (%d/%d)" % (i, j, len(targets)), flush=True)
             if fetch_area((la, lo, la + cs, lo + cw), out, 0): fails = 0
             else:
-                fails += 1
-                if fails >= 3: sys.exit("Prilis vela zlyhani za sebou, koncim.")
-            time.sleep(2)
+                incomplete.append(i); fails += 1
+                if fails >= 3 and areas is None: sys.exit("Prilis vela zlyhani za sebou, koncim.")
+            time.sleep(3 if areas else 2)
     d = "data/" + cid
-    shutil.rmtree(d, ignore_errors=True); os.makedirs(d)
+    if areas is None: shutil.rmtree(d, ignore_errors=True)
+    write_tiles(d, out, areas is not None)
     idx = {}
-    for k, t in out.t.items():
-        if not any(t.values()): continue
-        s = json.dumps(t, ensure_ascii=False, separators=(",", ":"))
-        open("%s/%s.json" % (d, k), "w", encoding="utf-8").write(s); idx[k] = len(s.encode())
+    for fn in os.listdir(d):
+        if re.match(r"^-?\d+_-?\d+\.json$", fn): idx[fn[:-5]] = os.path.getsize(os.path.join(d, fn))
     bb = c["bbox"]
     json.dump({"id": cid, "name": c["name"], "tw": TW, "th": TH, "center": [(bb[0] + bb[2]) / 2, (bb[1] + bb[3]) / 2],
-               "built": datetime.date.today().isoformat(), "tiles": idx}, open(d + "/index.json", "w"), ensure_ascii=False, separators=(",", ":"))
+               "built": datetime.datetime.now().strftime("%Y-%m-%d.%H%M"), "tiles": idx}, open(d + "/index.json", "w"), ensure_ascii=False, separators=(",", ":"))
+    print("Neuplne oblasti:", incomplete)
     print("Hotovo: %d dlazdic, %.1f MB" % (len(idx), sum(idx.values()) / 1e6))
 
 if __name__ == "__main__": main()
