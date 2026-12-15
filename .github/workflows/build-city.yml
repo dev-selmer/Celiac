@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       city:
-        description: "ID mesta z data/cities.json (napr. du alebo ke)"
+        description: "ID mesta z data/cities.json (du, ke) alebo probe na test pripojenia"
         required: true
         default: du
 permissions:
@@ -22,9 +22,14 @@ jobs:
         with:
           python-version: "3.12"
       - name: Download and tile the city
-        run: python tools/build_city.py "$CITY"
-      - name: Commit result
         run: |
+          set -o pipefail
+          python tools/build_city.py "$CITY" 2>&1 | tee build.log
+      - name: Commit result
+        if: always()
+        run: |
+          mkdir -p data
+          cp build.log "data/build-$CITY.log" || true
           git config user.name "celiac-bot"
           git config user.email "celiac-bot@users.noreply.github.com"
           git add data
