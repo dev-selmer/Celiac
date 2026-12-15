@@ -1,0 +1,5 @@
+Test pripojenia 2026-12-15T21:52:33.751594
+FAIL https://overpass-api.de/api/interpreter 0.5s <HTTPError 502: 'Bad Gateway'>
+OK   https://overpass.private.coffee/api/interpreter 1.2s '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN"\n    "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd'
+FAIL https://maps.mail.ru/osm/tools/overpass/api/interpreter 1.1s <HTTPError 504: 'Gateway Time-out'>
+FAIL https://overpass-api.de/api/status 40.3s TimeoutError('The read operation timed out')
