@@ -232,7 +232,7 @@ function need(){
  var ys=Math.floor(a/TH)-1,ye=Math.floor(b/TH)+1,xs=Math.floor(x0/TW)-1,xe=Math.floor(x1/TW)+1,want={};
  if((ye-ys+1)*(xe-xs+1)>120)return;
  for(var ty=ys;ty<=ye;ty++)for(var tx=xs;tx<=xe;tx++){var k=tx+"_"+ty;if(d.idx.tiles[k]){want[k]=1;if(!d.tiles[k]&&!loading[city+":"+k]&&nl<6)loadTile(city,k)}}
- var ks=Object.keys(d.tiles);if(ks.length>90){ks.forEach(function(k){if(!want[k])delete d.tiles[k]});AP=null}
+ var ks=Object.keys(d.tiles);if(ks.length>45){ks.forEach(function(k){if(!want[k])delete d.tiles[k]});AP=null}
 }
 function setIdx(c,i){var d=D[c];if(!d||!d.tiles)D[c]={tiles:{},idx:i};else d.idx=i;if(c===city){AP=null;dirty=true;need();render()}}
 function loadRepo(c){
