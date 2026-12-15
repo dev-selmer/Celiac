@@ -1,0 +1,208 @@
+#!/usr/bin/env python3
+"""Stiahne mesto z Overpassu a rozdeli ho na male dlazdice (data/<id>/<tx>_<ty>.json).
+Pouzitie: python tools/build_city.py <id>            (stiahne z Overpassu)
+          python tools/build_city.py <id> --input subor.json   (spracuje hotovy export, na testovanie)"""
+import json, os, sys, math, time, shutil, re, datetime, urllib.request, urllib.parse
+TW, TH = 0.015, 0.01
+UA = "celiac-map-personal/1.0 (+https://github.com/dev-selmer/Celiac)"
+EP = ["https://overpass-api.de/api/interpreter", "https://overpass.private.coffee/api/interpreter",
+      "https://maps.mail.ru/osm/tools/overpass/api/interpreter"]
+CLS = {"motorway": 0, "trunk": 0, "primary": 0, "secondary": 0, "tertiary": 1}
+ROADS = "motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|pedestrian"
+
+def tk(p): return (math.floor(p[1] / TW), math.floor(p[0] / TH))
+def key(t): return "%d_%d" % t
+
+def dp(pts, eps):
+    if len(pts) < 3: return pts
+    keep = [False] * len(pts); keep[0] = keep[-1] = True; st = [(0, len(pts) - 1)]
+    while st:
+        a, b = st.pop(); (y1, x1), (y2, x2) = pts[a], pts[b]
+        dx, dy = x2 - x1, y2 - y1; n = dx * dx + dy * dy; md = -1; mi = -1
+        for i in range(a + 1, b):
+            y, x = pts[i]
+            if n == 0: d = math.hypot(x - x1, y - y1)
+            else:
+                t = max(0, min(1, ((x - x1) * dx + (y - y1) * dy) / n))
+                d = math.hypot(x - (x1 + t * dx), y - (y1 + t * dy))
+            if d > md: md = d; mi = i
+        if md > eps: keep[mi] = True; st.append((a, mi)); st.append((mi, b))
+    return [p for p, k in zip(pts, keep) if k]
+
+def geom(e): return [(round(g["lat"], 5), round(g["lon"], 5)) for g in e.get("geometry", [])]
+
+class Out:
+    def __init__(self): self.t = {}; self.sg = set(); self.sp = set(); self.names = set()
+    def tile(self, k):
+        return self.t.setdefault(k, {"r": [], "rc": [], "rn": [], "b": [], "pk": [], "wt": [], "wl": [], "p": []})
+    def line(self, pts, cls, name):
+        pts = dp(pts, 0.00002)
+        if len(pts) < 2: return
+        cur = [pts[0]]; ck = tk(pts[0]); res = []
+        for j in range(1, len(pts)):
+            p = pts[j]; k = tk(p)
+            if k == ck: cur.append(p)
+            else:
+                cur.append(p); res.append((ck, cur)); cur = [pts[j - 1], p]; ck = k
+        res.append((ck, cur))
+        for k, c in res:
+            if len(c) < 2: continue
+            t = self.tile(key(k)); t["r"].append([list(x) for x in c]); t["rc"].append(cls); t["rn"].append(name)
+    def poly(self, pts, layer, eps):
+        pts = dp(pts, eps)
+        if len(pts) < 4: return
+        la = [p[0] for p in pts]; lo = [p[1] for p in pts]
+        if layer == "b":
+            if (max(lo) - min(lo)) * math.cos(math.radians(la[0])) * (max(la) - min(la)) * 111000 ** 2 < 12: return
+        a = tk((min(la), min(lo))); b = tk((max(la), max(lo)))
+        if a == b or layer == "b":
+            ks = [tk(((sum(la) / len(la)), (sum(lo) / len(lo))))]
+        else:
+            ks = [(x, y) for x in range(a[0], b[0] + 1) for y in range(a[1], b[1] + 1)][:60]
+        for k in ks: self.tile(key(k))[layer].append([list(x) for x in pts])
+
+def stitch(segs):
+    segs = [s for s in segs if len(s) > 1]; rings = []
+    while segs:
+        ring = segs.pop()
+        changed = True
+        while changed and ring[0] != ring[-1]:
+            changed = False
+            for i, s in enumerate(segs):
+                if s[0] == ring[-1]: ring += s[1:]
+                elif s[-1] == ring[-1]: ring += s[::-1][1:]
+                elif s[-1] == ring[0]: ring = s[:-1] + ring
+                elif s[0] == ring[0]: ring = s[::-1][:-1] + ring
+                else: continue
+                segs.pop(i); changed = True; break
+        if ring[0] == ring[-1] and len(ring) > 3: rings.append(ring)
+    return rings
+
+def food_cat(t):
+    a = t.get("amenity"); s = t.get("shop")
+    m = {"restaurant": "restaurant", "cafe": "cafe", "fast_food": "fastfood", "bar": "bar", "pub": "pub",
+         "biergarten": "pub", "ice_cream": "icecream"}
+    if a in m: return m[a]
+    if s == "bakery": return "bakery"
+    if s in ("pastry", "confectionery"): return "cake"
+    if s: return "shop"
+    return "restaurant"
+
+def poi(e, out):
+    t = e.get("tags", {}); nm = t.get("name")
+    if not nm: return
+    la = e.get("lat", (e.get("center") or {}).get("lat")); lo = e.get("lon", (e.get("center") or {}).get("lon"))
+    if la is None: return
+    wp = t.get("wikipedia", ""); wp = wp if re.match(r"^[a-z]{2,3}:", wp) else ""
+    ad = (t.get("addr:street", "") + " " + t.get("addr:housenumber", "")).strip()
+    g = t.get("diet:gluten_free")
+    if g in ("only", "yes"):
+        cat = food_cat(t); tier = "b" if cat == "shop" else ("g" if g == "only" else "s")
+        p = {"n": nm, "t": tier, "cat": cat, "la": round(la, 6), "lo": round(lo, 6),
+             "k": (t.get("cuisine") or "").replace("_", " ").replace(";", ", "), "a": ad, "h": t.get("opening_hours", ""),
+             "m": "Podľa OpenStreetMap, nezávisle neoverené."}
+    else:
+        tr = t.get("tourism"); hi = t.get("historic")
+        cat = {"museum": "museum", "gallery": "gallery", "viewpoint": "viewpoint", "zoo": "zoo", "attraction": "attraction"}.get(tr)
+        if hi == "castle": cat = "castle"
+        elif hi in ("monument", "ruins"): cat = "monument"
+        if not cat or t.get("attraction") == "animal" or t.get("memorial"): return
+        good = wp or (cat in ("museum", "gallery", "castle") and t.get("wikidata"))
+        if not good: return
+        p = {"n": nm, "t": "a", "cat": cat, "la": round(la, 6), "lo": round(lo, 6), "k": tr or hi or "", "a": ad,
+             "h": t.get("opening_hours", ""), "m": t.get("description:sk") or t.get("description") or "", "wp": wp}
+    dk = (nm.lower(), round(la, 3), round(lo, 3))
+    if dk in out.names: return
+    out.names.add(dk)
+    out.tile(key(tk((la, lo))))["p"].append(p)
+
+def process(els, out):
+    for e in els:
+        t = e.get("tags", {}); ty = e.get("type"); eid = (ty, e.get("id"))
+        has_geom = "geometry" in e or any("geometry" in m for m in e.get("members", []))
+        if has_geom and eid not in out.sg and t:
+            out.sg.add(eid)
+            if ty == "way":
+                pts = geom(e)
+                if len(pts) < 2: pass
+                elif t.get("highway") in (ROADS.split("|")):
+                    out.line(pts, CLS.get(t["highway"], 2), t.get("name", ""))
+                elif t.get("waterway") in ("river", "canal"): out_wl(out, pts)
+                elif t.get("building"): out.poly(pts, "b", 0.00001)
+                elif t.get("natural") == "water" or t.get("waterway") in ("riverbank", "dock") or t.get("landuse") == "reservoir":
+                    out.poly(pts, "wt", 0.00002)
+                elif t.get("leisure") in ("park", "garden", "nature_reserve") or t.get("natural") == "wood" or t.get("landuse") == "forest":
+                    out.poly(pts, "pk", 0.00002)
+            elif ty == "relation":
+                outer = [geom(m) for m in e.get("members", []) if m.get("role") == "outer" and m.get("geometry")]
+                layer = "wt" if (t.get("natural") == "water" or t.get("waterway") == "riverbank") else "pk"
+                for ring in stitch(outer): out.poly(ring, layer, 0.00002)
+        if (ty == "node" or "center" in e or (ty in ("way", "relation") and not has_geom)) and t:
+            if eid not in out.sp:
+                out.sp.add(eid); poi(e, out)
+
+def out_wl(out, pts):
+    pts = dp(pts, 0.00002)
+    if len(pts) < 2: return
+    out.tile(key(tk(pts[0])))["wl"].append([list(x) for x in pts])
+
+def query(bb):
+    b = "%f,%f,%f,%f" % bb
+    return ("[out:json][timeout:120][maxsize:1073741824];(way[\"highway\"~\"^(%s)$\"](%s);way[\"building\"](%s);"
+            "way[\"leisure\"~\"^(park|garden|nature_reserve)$\"](%s);way[\"natural\"~\"^(water|wood)$\"](%s);"
+            "way[\"landuse\"~\"^(forest|reservoir)$\"](%s);way[\"waterway\"~\"^(river|canal|riverbank|dock)$\"](%s);"
+            "rel[\"leisure\"~\"^(park|garden)$\"](%s);rel[\"natural\"=\"water\"](%s);rel[\"waterway\"=\"riverbank\"](%s););out geom;"
+            "(nwr[\"diet:gluten_free\"~\"^(only|yes)$\"](%s);nwr[\"tourism\"~\"^(attraction|museum|gallery|viewpoint|zoo)$\"](%s);"
+            "nwr[\"historic\"~\"^(castle|monument|ruins)$\"](%s););out center tags;") % ((ROADS,) + (b,) * 12)
+
+def overpass(q):
+    last = None
+    for a in range(6):
+        try:
+            req = urllib.request.Request(EP[a % len(EP)], data=urllib.parse.urlencode({"data": q}).encode(), headers={"User-Agent": UA})
+            with urllib.request.urlopen(req, timeout=240) as r: j = json.load(r)
+            if "error" in str(j.get("remark", "")).lower(): raise RuntimeError(j["remark"])
+            return j
+        except Exception as ex:
+            last = ex; print("  retry", a + 1, str(ex)[:100], flush=True); time.sleep(8 * (a + 1))
+    raise last
+
+def main():
+    cid = sys.argv[1]
+    cities = json.load(open("data/cities.json"))
+    c = next((x for x in cities if x["id"] == cid), None)
+    if not c: sys.exit("Mesto %s nie je v data/cities.json" % cid)
+    out = Out()
+    if "--input" in sys.argv:
+        process(json.load(open(sys.argv[sys.argv.index("--input") + 1]))["elements"], out)
+    else:
+        s, w, n, e = c["bbox"]; cs, cw = 2 * TH, 2 * TW
+        la0 = math.floor(s / cs) * cs; fails = 0; total = 0
+        grid = []
+        la = la0
+        while la < n:
+            lo = math.floor(w / cw) * cw
+            while lo < e: grid.append((la, lo)); lo += cw
+            la += cs
+        print("Dlazdicovych oblasti:", len(grid), flush=True)
+        for i, (la, lo) in enumerate(grid):
+            print("Oblast %d/%d" % (i + 1, len(grid)), flush=True)
+            try:
+                process(overpass(query((la, lo, la + cs, lo + cw)))["elements"], out); fails = 0
+            except Exception as ex:
+                fails += 1; print("  zlyhalo:", ex, flush=True)
+                if fails >= 5: sys.exit("Prilis vela zlyhani za sebou, koncim.")
+            time.sleep(4)
+    d = "data/" + cid
+    shutil.rmtree(d, ignore_errors=True); os.makedirs(d)
+    idx = {}
+    for k, t in out.t.items():
+        if not any(t.values()): continue
+        s = json.dumps(t, ensure_ascii=False, separators=(",", ":"))
+        open("%s/%s.json" % (d, k), "w", encoding="utf-8").write(s); idx[k] = len(s.encode())
+    bb = c["bbox"]
+    json.dump({"id": cid, "name": c["name"], "tw": TW, "th": TH, "center": [(bb[0] + bb[2]) / 2, (bb[1] + bb[3]) / 2],
+               "built": datetime.date.today().isoformat(), "tiles": idx}, open(d + "/index.json", "w"), ensure_ascii=False, separators=(",", ":"))
+    print("Hotovo: %d dlazdic, %.1f MB" % (len(idx), sum(idx.values()) / 1e6))
+
+if __name__ == "__main__": main()
