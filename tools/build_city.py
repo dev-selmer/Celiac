@@ -5,7 +5,8 @@ Pouzitie: python tools/build_city.py <id>            (stiahne z Overpassu)
 import json, os, sys, math, time, shutil, re, datetime, urllib.request, urllib.parse
 TW, TH = 0.015, 0.01
 UA = "celiac-map-personal/1.0 (+https://github.com/dev-selmer/Celiac)"
-EP = ["https://overpass-api.de/api/interpreter", "https://overpass.private.coffee/api/interpreter",
+EP = ["https://overpass.private.coffee/api/interpreter", "https://overpass-api.de/api/interpreter",
+      "https://overpass.kumi.systems/api/interpreter", "https://overpass.openstreetmap.fr/api/interpreter",
       "https://maps.mail.ru/osm/tools/overpass/api/interpreter"]
 CLS = {"motorway": 0, "trunk": 0, "primary": 0, "secondary": 0, "tertiary": 1}
 ROADS = "motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|pedestrian"
@@ -170,12 +171,13 @@ def overpass(q):
 def probe():
     lines = ["Test pripojenia %s" % datetime.datetime.now().isoformat()]
     q = "[out:json][timeout:25];node(53.3441,-6.2675,53.3442,-6.2674);out;"
-    for ep in EP + ["https://overpass-api.de/api/status"]:
+    for ep in EP:
         t0 = time.time()
         try:
             req = urllib.request.Request(ep, data=None if "status" in ep else urllib.parse.urlencode({"data": q}).encode(), headers={"User-Agent": UA})
-            with urllib.request.urlopen(req, timeout=40) as r: body = r.read(300).decode("utf8", "replace")
-            lines.append("OK   %s %.1fs %r" % (ep, time.time() - t0, body[:150]))
+            with urllib.request.urlopen(req, timeout=40) as r:
+                ct = r.headers.get("Content-Type", ""); body = r.read(700).decode("utf8", "replace")
+            lines.append("HTTP200 %s %.1fs %s %r" % (ep, time.time() - t0, ct, " ".join(body.split())[:420]))
         except Exception as ex:
             lines.append("FAIL %s %.1fs %r" % (ep, time.time() - t0, ex))
     os.makedirs("data", exist_ok=True); open("data/probe.txt", "w").write("\n".join(lines) + "\n"); print("\n".join(lines))
