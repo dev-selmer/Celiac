@@ -5,9 +5,9 @@ Pouzitie: python tools/build_city.py <id>            (stiahne z Overpassu)
 import json, os, sys, math, time, shutil, re, datetime, urllib.request, urllib.parse
 TW, TH = 0.015, 0.01
 UA = "celiac-map-personal/1.0 (+https://github.com/dev-selmer/Celiac)"
-EP = ["https://overpass.private.coffee/api/interpreter", "https://overpass-api.de/api/interpreter",
-      "https://overpass.kumi.systems/api/interpreter", "https://overpass.openstreetmap.fr/api/interpreter",
-      "https://maps.mail.ru/osm/tools/overpass/api/interpreter"]
+EP = ["https://overpass.openstreetmap.fr/api/interpreter", "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+      "https://overpass-api.de/api/interpreter"]
+PREF = [0]
 CLS = {"motorway": 0, "trunk": 0, "primary": 0, "secondary": 0, "tertiary": 1}
 ROADS = "motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|pedestrian"
 
@@ -160,9 +160,11 @@ def overpass(q):
     last = None
     for a in range(3):
         try:
-            req = urllib.request.Request(EP[a % len(EP)], data=urllib.parse.urlencode({"data": q}).encode(), headers={"User-Agent": UA})
+            ix = (PREF[0] + a) % len(EP)
+            req = urllib.request.Request(EP[ix], data=urllib.parse.urlencode({"data": q}).encode(), headers={"User-Agent": UA})
             with urllib.request.urlopen(req, timeout=90) as r: j = json.load(r)
             if "error" in str(j.get("remark", "")).lower(): raise RuntimeError(j["remark"])
+            PREF[0] = ix
             return j
         except Exception as ex:
             last = ex; print("  retry", a + 1, str(ex)[:100], flush=True); time.sleep(8 * (a + 1))
@@ -181,6 +183,18 @@ def probe():
         except Exception as ex:
             lines.append("FAIL %s %.1fs %r" % (ep, time.time() - t0, ex))
     os.makedirs("data", exist_ok=True); open("data/probe.txt", "w").write("\n".join(lines) + "\n"); print("\n".join(lines))
+
+def fetch_area(bb, out, depth):
+    try:
+        process(overpass(query(bb))["elements"], out); return True
+    except Exception as ex:
+        print("  zlyhalo:", str(ex)[:120], flush=True)
+        if depth < 1:
+            la, lo, la2, lo2 = bb; ml = (la + la2) / 2; mo = (lo + lo2) / 2; ok = True
+            for sb in [(la, lo, ml, mo), (la, mo, ml, lo2), (ml, lo, la2, mo), (ml, mo, la2, lo2)]:
+                ok = fetch_area(sb, out, depth + 1) and ok
+            return ok
+        return False
 
 def main():
     cid = sys.argv[1]
@@ -203,12 +217,11 @@ def main():
         print("Dlazdicovych oblasti:", len(grid), flush=True)
         for i, (la, lo) in enumerate(grid):
             print("Oblast %d/%d" % (i + 1, len(grid)), flush=True)
-            try:
-                process(overpass(query((la, lo, la + cs, lo + cw)))["elements"], out); fails = 0
-            except Exception as ex:
-                fails += 1; print("  zlyhalo:", ex, flush=True)
+            if fetch_area((la, lo, la + cs, lo + cw), out, 0): fails = 0
+            else:
+                fails += 1
                 if fails >= 3: sys.exit("Prilis vela zlyhani za sebou, koncim.")
-            time.sleep(4)
+            time.sleep(2)
     d = "data/" + cid
     shutil.rmtree(d, ignore_errors=True); os.makedirs(d)
     idx = {}
