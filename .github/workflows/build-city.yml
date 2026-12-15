@@ -1,0 +1,34 @@
+name: Build city map
+on:
+  workflow_dispatch:
+    inputs:
+      city:
+        description: "ID mesta z data/cities.json (napr. du alebo ke)"
+        required: true
+        default: du
+permissions:
+  contents: write
+  pages: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      CITY: ${{ github.event.inputs.city }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Download and tile the city
+        run: python tools/build_city.py "$CITY"
+      - name: Commit result
+        run: |
+          git config user.name "celiac-bot"
+          git config user.email "celiac-bot@users.noreply.github.com"
+          git add data
+          git commit -m "Build city $CITY" || echo "Nothing to commit"
+          git push
+      - name: Ask GitHub Pages to rebuild
+        run: gh api -X POST "repos/${{ github.repository }}/pages/builds" || true
