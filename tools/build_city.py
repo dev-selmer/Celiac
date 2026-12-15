@@ -148,7 +148,7 @@ def out_wl(out, pts):
 
 def query(bb):
     b = "%f,%f,%f,%f" % bb
-    return ("[out:json][timeout:120][maxsize:1073741824];(way[\"highway\"~\"^(%s)$\"](%s);way[\"building\"](%s);"
+    return ("[out:json][timeout:60][maxsize:1073741824];(way[\"highway\"~\"^(%s)$\"](%s);way[\"building\"](%s);"
             "way[\"leisure\"~\"^(park|garden|nature_reserve)$\"](%s);way[\"natural\"~\"^(water|wood)$\"](%s);"
             "way[\"landuse\"~\"^(forest|reservoir)$\"](%s);way[\"waterway\"~\"^(river|canal|riverbank|dock)$\"](%s);"
             "rel[\"leisure\"~\"^(park|garden)$\"](%s);rel[\"natural\"=\"water\"](%s);rel[\"waterway\"=\"riverbank\"](%s););out geom;"
@@ -157,18 +157,32 @@ def query(bb):
 
 def overpass(q):
     last = None
-    for a in range(6):
+    for a in range(3):
         try:
             req = urllib.request.Request(EP[a % len(EP)], data=urllib.parse.urlencode({"data": q}).encode(), headers={"User-Agent": UA})
-            with urllib.request.urlopen(req, timeout=240) as r: j = json.load(r)
+            with urllib.request.urlopen(req, timeout=90) as r: j = json.load(r)
             if "error" in str(j.get("remark", "")).lower(): raise RuntimeError(j["remark"])
             return j
         except Exception as ex:
             last = ex; print("  retry", a + 1, str(ex)[:100], flush=True); time.sleep(8 * (a + 1))
     raise last
 
+def probe():
+    lines = ["Test pripojenia %s" % datetime.datetime.now().isoformat()]
+    q = "[out:json][timeout:25];node(53.3441,-6.2675,53.3442,-6.2674);out;"
+    for ep in EP + ["https://overpass-api.de/api/status"]:
+        t0 = time.time()
+        try:
+            req = urllib.request.Request(ep, data=None if "status" in ep else urllib.parse.urlencode({"data": q}).encode(), headers={"User-Agent": UA})
+            with urllib.request.urlopen(req, timeout=40) as r: body = r.read(300).decode("utf8", "replace")
+            lines.append("OK   %s %.1fs %r" % (ep, time.time() - t0, body[:150]))
+        except Exception as ex:
+            lines.append("FAIL %s %.1fs %r" % (ep, time.time() - t0, ex))
+    os.makedirs("data", exist_ok=True); open("data/probe.txt", "w").write("\n".join(lines) + "\n"); print("\n".join(lines))
+
 def main():
     cid = sys.argv[1]
+    if cid == "probe": return probe()
     cities = json.load(open("data/cities.json"))
     c = next((x for x in cities if x["id"] == cid), None)
     if not c: sys.exit("Mesto %s nie je v data/cities.json" % cid)
@@ -191,7 +205,7 @@ def main():
                 process(overpass(query((la, lo, la + cs, lo + cw)))["elements"], out); fails = 0
             except Exception as ex:
                 fails += 1; print("  zlyhalo:", ex, flush=True)
-                if fails >= 5: sys.exit("Prilis vela zlyhani za sebou, koncim.")
+                if fails >= 3: sys.exit("Prilis vela zlyhani za sebou, koncim.")
             time.sleep(4)
     d = "data/" + cid
     shutil.rmtree(d, ignore_errors=True); os.makedirs(d)
