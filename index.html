@@ -94,7 +94,8 @@ function TS(c){var d=D[c];if(!d)return[];if(d.tiles){var o=[];for(var k in d.til
 function all(){
  if(AP&&AP.c===city)return AP.l;
  var o=SEED.filter(function(p){return p.c===city}),sd=o.slice();
- TS(city).forEach(function(t){(t.p||[]).forEach(function(p){if(!sd.some(function(q){return km(q.la,q.lo,p.la,p.lo)<0.06}))o.push(p)})});
+ var d=D[city],src=d&&d.pl?d.pl:[];if(!src.length)TS(city).forEach(function(t){(t.p||[]).forEach(function(p){src.push(p)})});
+ src.forEach(function(p){if(!sd.some(function(q){return km(q.la,q.lo,p.la,p.lo)<0.06}))o.push(p)});
  AP={c:city,l:o};return o;
 }
 function vis(){return all().filter(function(p){var u=U[id(p)]||{};return(p.t==="a"?fa:fg)&&(showH||!u.x)})}
@@ -250,6 +251,7 @@ function need(){
  for(var ty=ys;ty<=ye;ty++)for(var tx=xs;tx<=xe;tx++){var k=tx+"_"+ty;if(d.idx.tiles[k]){want[k]=1;if(!d.tiles[k]&&!loading[city+":"+k]&&nl<3)loadTile(city,k)}}
  var ks=Object.keys(d.tiles);if(ks.length>28){ks.forEach(function(k){if(!want[k])delete d.tiles[k]});AP=null}
 }
+function setPl(c,a){if(D[c]&&a&&a.length){D[c].pl=a;if(c===city){AP=null;refresh()}}}
 function setIdx(c,i){var d=D[c];if(!d||!d.tiles)D[c]={tiles:{},idx:i};else d.idx=i;if(c===city){AP=null;dirty=true;need();render()}}
 function loadRepo(c){
  if(D[c]&&D[c].tiles)return Promise.resolve();
@@ -258,13 +260,13 @@ function loadRepo(c){
 }
 function loadIndex(c){
  return fetch("data/"+c+"/index.json").then(function(r){if(!r.ok)throw new Error("HTTP "+r.status);return r.json()}).then(function(i){
-  kvSet("i2:"+c,i);setIdx(c,i);dbg(C[c].n+": mapa pripravená ("+Object.keys(i.tiles).length+" dlaždíc, "+i.built+").");
+  kvSet("i2:"+c,i);setIdx(c,i);fetch("data/"+c+"-places.json").then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(a){kvSet("pl:"+c,a);setPl(c,a)}).catch(function(){});dbg(C[c].n+": mapa pripravená ("+Object.keys(i.tiles).length+" dlaždíc, "+i.built+").");
  }).catch(function(){if(D[c]&&D[c].tiles){dbg("Bez pripojenia, používam uloženú mapu.");return}return loadRepo(c)});
 }
 function setCity(c){
  city=c;sel=null;AP=null;$("pop").hidden=true;$("city").value=c;fit();
- return Promise.all([kvGet("i2:"+c),kvGet("map2:"+c)]).then(function(r){
-  if(r[0]&&r[0].tiles)setIdx(c,r[0]);else if(r[1]&&r[1].p)D[c]=r[1];
+ return Promise.all([kvGet("i2:"+c),kvGet("map2:"+c),kvGet("pl:"+c)]).then(function(r){
+  if(r[0]&&r[0].tiles){setIdx(c,r[0]);setPl(c,r[2])}else if(r[1]&&r[1].p)D[c]=r[1];
   dirty=true;render();need();return loadIndex(c);
  });
 }
