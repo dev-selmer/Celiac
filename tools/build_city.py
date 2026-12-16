@@ -261,6 +261,13 @@ def main():
     bb = c["bbox"]
     json.dump({"id": cid, "name": c["name"], "tw": TW, "th": TH, "center": [(bb[0] + bb[2]) / 2, (bb[1] + bb[3]) / 2],
                "built": datetime.datetime.now().strftime("%Y-%m-%d.%H%M"), "tiles": idx}, open(d + "/index.json", "w"), ensure_ascii=False, separators=(",", ":"))
+    seen = set(); allp = []
+    for fn in sorted(os.listdir(d)):
+        if re.match(r"^-?\d+_-?\d+\.json$", fn):
+            for p in json.load(open(os.path.join(d, fn), encoding="utf-8"))["p"]:
+                k = (p["n"].lower(), round(p["la"], 3), round(p["lo"], 3))
+                if k not in seen: seen.add(k); allp.append(p)
+    json.dump(allp, open("data/%s-places.json" % cid, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
     print("Neuplne oblasti:", incomplete)
     print("Hotovo: %d dlazdic, %.1f MB" % (len(idx), sum(idx.values()) / 1e6))
 
