@@ -74,7 +74,7 @@ var RV={"+":"dobré.","~":"prevažne dobré, ale s výhradou.","?":"málo údajo
 var KD=[[/alžbet|elisabeth/i,"Najväčší gotický chrám na Slovensku, dominanta Hlavnej ulice."],[/spievaj|singing/i,"Hudobná fontána pred Štátnym divadlom."],[/urban/i,"Zvonica pri dóme sv. Alžbety."],[/jakab/i,"Neogotický palác z konca 19. storočia."],[/botanick|botanic/i,"Botanická záhrada."]];
 var TN={g:"100 % bezlepkové",y:"Celiac menu, overiť prípravu",s:"Len možnosti, riziko neznáme",b:"Obchod",a:"Zaujímavosť"},SY={g:"★",y:"◐",s:"○",b:"■",a:"◆"};
 var TW=0.015,TH=0.01;
-var city="ke",D={},U={},me=null,sel=null,fg=1,fa=1,showH=0,V={x:0,y:0,s:1},K=1,hits=[],ptr={},dirty=true,rv=null,raf=0,tm=0,rt=0,B=0,popX=false,AP=null,loading={},nl=0;
+var city="ke",D={},U={},me=null,sel=null,fg=1,fa=1,showH=0,V={x:0,y:0,s:1},K=1,hits=[],ptr={},dirty=true,rv=null,raf=0,tm=0,rt=0,B=0,popX=false,AP=null,loading={},nl=0,lt=0,SPR={},CSSC={},F=1.8;
 try{U=JSON.parse(localStorage.getItem("u")||"{}")}catch(e){}
 var cv=document.getElementById("cv"),ctx=cv.getContext("2d"),off=document.createElement("canvas"),octx=off.getContext("2d");
 function $(i){return document.getElementById(i)}
@@ -98,25 +98,41 @@ function all(){
  AP={c:city,l:o};return o;
 }
 function vis(){return all().filter(function(p){var u=U[id(p)]||{};return(p.t==="a"?fa:fg)&&(showH||!u.x)})}
-function fit(){var c=C[city].c;K=Math.cos(c[0]*Math.PI/180);V.x=c[1]*K;V.y=c[0];V.s=cv.clientHeight/0.03;dirty=true}
-function css(n){return getComputedStyle(document.body).getPropertyValue(n)}
-function mark(p,x,y){
- var ci=CAT[cat(p)]||CAT.attraction,food=p.t!=="a",f=css("--acc");
- ctx.beginPath();ctx.arc(x,y,13,0,7);ctx.fillStyle=css("--card");ctx.fill();ctx.lineWidth=2.5;ctx.strokeStyle=food?f:css("--mut");ctx.stroke();
- ctx.textAlign="center";ctx.textBaseline="middle";ctx.font="15px system-ui";ctx.fillStyle="#000";ctx.fillText(ci[0],x,y+1);
- if(food&&p.t!=="b"){ctx.beginPath();ctx.arc(x+10,y-10,7,0,7);ctx.fillStyle=f;ctx.fill();ctx.fillStyle="#fff";ctx.font="bold 10px system-ui";ctx.fillText(SY[p.t],x+10,y-9)}
+function fit(){var c=C[city].c;K=Math.cos(c[0]*Math.PI/180);V.x=c[1]*K;V.y=c[0];V.s=cv.clientHeight/0.022;dirty=true}
+function css(n){if(!(n in CSSC))CSSC[n]=getComputedStyle(document.body).getPropertyValue(n);return CSSC[n]}
+function themeReset(){CSSC={};SPR={};dirty=true;draw()}
+try{var mq=window.matchMedia("(prefers-color-scheme: dark)");if(mq.addEventListener)mq.addEventListener("change",themeReset)}catch(e){}
+function spr(p){
+ var c=cat(p),k=c+"|"+(p.t==="a"?"a":p.t);if(SPR[k])return SPR[k];
+ var d=window.devicePixelRatio||1,cn=document.createElement("canvas");cn.width=40*d;cn.height=40*d;var x=cn.getContext("2d");x.scale(d,d);
+ var ci=CAT[c]||CAT.attraction,food=p.t!=="a",f=css("--acc"),cx=20,cy=22;
+ x.beginPath();x.arc(cx,cy,13,0,7);x.fillStyle=css("--card");x.fill();x.lineWidth=2.5;x.strokeStyle=food?f:css("--mut");x.stroke();
+ x.textAlign="center";x.textBaseline="middle";x.font="15px system-ui";x.fillStyle="#000";x.fillText(ci[0],cx,cy+1);
+ if(food&&p.t!=="b"){x.beginPath();x.arc(cx+10,cy-10,7,0,7);x.fillStyle=f;x.fill();x.fillStyle="#fff";x.font="bold 10px system-ui";x.fillText(SY[p.t],cx+10,cy-9)}
+ return SPR[k]=cn;
 }
+function mark(p,x,y){ctx.drawImage(spr(p),x-20,y-22,40,40)}
 function pt(la,lo){var dx=(lo*K-V.x)*V.s,dy=-(la-V.y)*V.s,c=Math.cos(B),n=Math.sin(B);return[cv.clientWidth/2+dx*c-dy*n,cv.clientHeight/2+dx*n+dy*c]}
 function roads(){
- var d=window.devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight,OW=W*2,OH=H*2;
+ var d=window.devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight,OW=W*F,OH=H*F;
  off.width=OW*d;off.height=OH*d;octx.setTransform(d,0,0,d,0,0);
  rv={x:V.x,y:V.y,s:V.s,b:B};
  var cs=Math.cos(B),sn=Math.sin(B),s=V.s;
  function P(la,lo){var dx=(lo*K-rv.x)*s,dy=-(la-rv.y)*s;return[OW/2+dx*cs-dy*sn,OH/2+dx*sn+dy*cs]}
  var TT=TS(city).filter(function(t){if(!t.bb)return true;var b=t.bb,xs=[],ys=[];[[b[0],b[1]],[b[0],b[3]],[b[2],b[1]],[b[2],b[3]]].forEach(function(c){var q=P(c[0],c[1]);xs.push(q[0]);ys.push(q[1])});return Math.max.apply(0,xs)>-60&&Math.min.apply(0,xs)<OW+60&&Math.max.apply(0,ys)>-60&&Math.min.apply(0,ys)<OH+60});
  function lay(key,fill,col,lw){octx.beginPath();TT.forEach(function(t){var L=t[key];if(!L)return;for(var i=0;i<L.length;i++){var l=L[i];for(var j=0;j<l.length;j++){var q=P(l[j][0],l[j][1]);j?octx.lineTo(q[0],q[1]):octx.moveTo(q[0],q[1])}if(fill)octx.closePath()}});if(fill){octx.fillStyle=col;octx.fill()}else{octx.strokeStyle=col;octx.lineWidth=lw;octx.stroke()}}
+ function layB(col){
+  var mn=s<26000?4.5:s<40000?3:2;
+  octx.beginPath();
+  TT.forEach(function(t){var L=t.b;if(!L)return;
+   for(var i=0;i<L.length;i++){var l=L[i],n=l.length,a=l[0],m=l[n>>1];
+    if(Math.abs(m[0]-a[0])*s<mn&&Math.abs(m[1]-a[1])*K*s<mn)continue;
+    var q=P(a[0],a[1]);if(q[0]<-40||q[1]<-40||q[0]>OW+40||q[1]>OH+40)continue;
+    for(var j=0;j<n;j++){q=P(l[j][0],l[j][1]);j?octx.lineTo(q[0],q[1]):octx.moveTo(q[0],q[1])}octx.closePath()}});
+  octx.fillStyle=col;octx.fill();
+ }
  octx.lineJoin="round";
- lay("pk",1,css("--grn"));lay("wt",1,css("--wat"));lay("wl",0,css("--wat"),Math.max(2,s/111000*12));lay("b",1,css("--bld"));
+ lay("pk",1,css("--grn"));lay("wt",1,css("--wat"));lay("wl",0,css("--wat"),Math.max(2,s/111000*12));if(s>=16000)layB(css("--bld"));
  var z=Math.max(.8,Math.min(2.5,s/14000));octx.strokeStyle=css("--road");
  for(var c=0;c<3;c++){octx.lineWidth=[2.4,1.6,1][c]*z;octx.beginPath();
   TT.forEach(function(t){var R=t.r||[],RC=t.rc||[];for(var i=0;i<R.length;i++){if((RC[i]==null?2:RC[i])!==c)continue;var l=R[i];for(var j=0;j<l.length;j++){var q=P(l[j][0],l[j][1]);j?octx.lineTo(q[0],q[1]):octx.moveTo(q[0],q[1])}}});
@@ -147,7 +163,7 @@ function draw(){
  ctx.setTransform(d,0,0,d,0,0);ctx.clearRect(0,0,W,H);
  if(TS(city).length){
   if(dirty||!rv){roads();dirty=false}
-  var k=V.s/rv.s;ctx.save();ctx.translate(W/2,H/2);ctx.rotate(B);ctx.translate((rv.x-V.x)*V.s,-(rv.y-V.y)*V.s);ctx.rotate(-rv.b);ctx.scale(k,k);ctx.drawImage(off,-W,-H,W*2,H*2);ctx.restore();
+  var k=V.s/rv.s;ctx.save();ctx.translate(W/2,H/2);ctx.rotate(B);ctx.translate((rv.x-V.x)*V.s,-(rv.y-V.y)*V.s);ctx.rotate(-rv.b);ctx.scale(k,k);ctx.drawImage(off,-W*F/2,-H*F/2,W*F,H*F);ctx.restore();
  }
  hits=[];var mu=css("--mut"),fgc=css("--fg");
  vis().forEach(function(p){var q=pt(p.la,p.lo),x=q[0],y=q[1];if(x<-20||y<-20||x>W+20||y>H+20)return;
@@ -157,8 +173,8 @@ function draw(){
  if(me){var q=pt(me.la,me.lo),x=q[0],y=q[1];ctx.fillStyle="rgba(47,111,228,.2)";ctx.beginPath();ctx.arc(x,y,14,0,7);ctx.fill();ctx.fillStyle=css("--me");ctx.strokeStyle="#fff";ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,y,6,0,7);ctx.fill();ctx.stroke()}
  var cm=$("cmp");cm.style.display=Math.abs(B)>0.03?"":"none";cm.style.transform="rotate("+(-B)+"rad)";
 }
-function view(){if(!raf)raf=requestAnimationFrame(function(){raf=0;draw()});clearTimeout(tm);tm=setTimeout(function(){dirty=true;draw();need()},160)}
-function refresh(){clearTimeout(rt);rt=setTimeout(function(){AP=null;dirty=true;render();need()},120)}
+function view(){if(!raf)raf=requestAnimationFrame(function(){raf=0;draw()});clearTimeout(tm);tm=setTimeout(function(){dirty=true;draw();need()},220)}
+function refresh(){clearTimeout(rt);rt=setTimeout(function(){if(Object.keys(ptr).length){refresh();return}AP=null;dirty=true;draw();need();clearTimeout(lt);lt=setTimeout(list,600)},400)}
 function save(){try{localStorage.setItem("u",JSON.stringify(U))}catch(e){}}
 function short(x){if(x.length<=260)return x;var c=x.slice(0,260),i=c.lastIndexOf(". ");return i>80?c.slice(0,i+1):c+"…"}
 function wiki(p,cb){
@@ -218,10 +234,10 @@ function parse(txt){
  });
  return{p:P,r:R,rc:RC,rn:RN,b:RB,pk:PK,wt:WT,wl:WL};
 }
-function tkey(c,k){return"t2:"+c+":"+((D[c]&&D[c].idx&&D[c].idx.built)||"")+":"+k}
+function tkey(c,k){return"t3:"+c+":"+((D[c]&&D[c].idx&&D[c].idx.built)||"")+":"+k}
 function loadTile(c,k){
  var i=c+":"+k;loading[i]=1;nl++;
- kvGet(tkey(c,k)).then(function(t){if(t)return t;return fetch("data/"+c+"/"+k+".json").then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(t){kvSet(tkey(c,k),t);return t})}).then(function(t){
+ kvGet(tkey(c,k)).then(function(x){if(x)return JSON.parse(x);return fetch("data/"+c+"/"+k+".json").then(function(r){if(!r.ok)throw 0;return r.text()}).then(function(x){kvSet(tkey(c,k),x);return JSON.parse(x)})}).then(function(t){
   var d=D[c];if(t&&d&&d.tiles){var p=k.split("_"),tx=+p[0],ty=+p[1];t.bb=[ty*TH-0.003,tx*TW-0.004,(ty+1)*TH+0.003,(tx+1)*TW+0.004];d.tiles[k]=t;refresh()}
  }).catch(function(){}).then(function(){delete loading[i];nl--});
 }
@@ -229,10 +245,10 @@ function need(){
  var d=D[city];if(!d||!d.idx)return;
  var W=cv.clientWidth,H=cv.clientHeight,c=Math.cos(B),n=Math.sin(B),a=1e9,b=-1e9,x0=1e9,x1=-1e9;
  [[0,0],[W,0],[0,H],[W,H]].forEach(function(q){var ox=q[0]-W/2,oy=q[1]-H/2,dx=ox*c+oy*n,dy=-ox*n+oy*c,la=V.y-dy/V.s,lo=(V.x+dx/V.s)/K;a=Math.min(a,la);b=Math.max(b,la);x0=Math.min(x0,lo);x1=Math.max(x1,lo)});
- var ys=Math.floor(a/TH)-1,ye=Math.floor(b/TH)+1,xs=Math.floor(x0/TW)-1,xe=Math.floor(x1/TW)+1,want={};
+ var ys=Math.floor((a-0.4*TH)/TH),ye=Math.floor((b+0.4*TH)/TH),xs=Math.floor((x0-0.4*TW)/TW),xe=Math.floor((x1+0.4*TW)/TW),want={};
  if((ye-ys+1)*(xe-xs+1)>120)return;
- for(var ty=ys;ty<=ye;ty++)for(var tx=xs;tx<=xe;tx++){var k=tx+"_"+ty;if(d.idx.tiles[k]){want[k]=1;if(!d.tiles[k]&&!loading[city+":"+k]&&nl<6)loadTile(city,k)}}
- var ks=Object.keys(d.tiles);if(ks.length>45){ks.forEach(function(k){if(!want[k])delete d.tiles[k]});AP=null}
+ for(var ty=ys;ty<=ye;ty++)for(var tx=xs;tx<=xe;tx++){var k=tx+"_"+ty;if(d.idx.tiles[k]){want[k]=1;if(!d.tiles[k]&&!loading[city+":"+k]&&nl<3)loadTile(city,k)}}
+ var ks=Object.keys(d.tiles);if(ks.length>28){ks.forEach(function(k){if(!want[k])delete d.tiles[k]});AP=null}
 }
 function setIdx(c,i){var d=D[c];if(!d||!d.tiles)D[c]={tiles:{},idx:i};else d.idx=i;if(c===city){AP=null;dirty=true;need();render()}}
 function loadRepo(c){
@@ -259,7 +275,7 @@ $("dl").onclick=function(){
  var ks=Object.keys(d.idx.tiles),tot=ks.reduce(function(a,k){return a+d.idx.tiles[k]},0),i=0,done=0;
  if(!confirm("Stiahnuť celé mesto "+C[c].n+" ("+ks.length+" dlaždíc, približne "+Math.round(tot/1e6)+" MB)? Odporúčam Wi-Fi."))return;
  function next(){if(i>=ks.length)return Promise.resolve();var k=ks[i++];
-  return kvGet(tkey(c,k)).then(function(t){if(t)return;return fetch("data/"+c+"/"+k+".json").then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(t){return kvSet(tkey(c,k),t)})}).catch(function(){}).then(function(){done++;dbg("Sťahujem "+C[c].n+": "+done+"/"+ks.length);return next()})}
+  return kvGet(tkey(c,k)).then(function(t){if(t)return;return fetch("data/"+c+"/"+k+".json").then(function(r){if(!r.ok)throw 0;return r.text()}).then(function(x){return kvSet(tkey(c,k),x)})}).catch(function(){}).then(function(){done++;dbg("Sťahujem "+C[c].n+": "+done+"/"+ks.length);return next()})}
  Promise.all([next(),next(),next(),next()]).then(function(){dbg("Hotovo, "+C[c].n+" je uložené v telefóne ("+done+" dlaždíc).")});
 };
 $("city").onchange=function(){setCity(this.value)};
