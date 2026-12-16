@@ -96,6 +96,12 @@ def poi(e, out):
     if la is None: return
     wp = t.get("wikipedia", ""); wp = wp if re.match(r"^[a-z]{2,3}:", wp) else ""
     ad = (t.get("addr:street", "") + " " + t.get("addr:housenumber", "")).strip()
+    def url(v):
+        v = (v or "").strip()
+        if v and not v.startswith("http"): v = "https://" + v
+        return v if re.match(r"^https?://[^\s]+$", v) else ""
+    web = url(t.get("website") or t.get("contact:website") or t.get("url"))
+    menu = url(t.get("website:menu") or t.get("menu:url") or t.get("contact:menu"))
     g = t.get("diet:gluten_free")
     if g in ("only", "yes"):
         cat = food_cat(t); tier = "b" if cat == "shop" else ("g" if g == "only" else "s")
@@ -112,6 +118,8 @@ def poi(e, out):
         if not good: return
         p = {"n": nm, "t": "a", "cat": cat, "la": round(la, 6), "lo": round(lo, 6), "k": tr or hi or "", "a": ad,
              "h": t.get("opening_hours", ""), "m": t.get("description:sk") or t.get("description") or "", "wp": wp}
+    if web: p["u"] = web
+    if menu: p["mu"] = menu
     dk = (nm.lower(), round(la, 3), round(lo, 3))
     if dk in out.names: return
     out.names.add(dk)
@@ -184,6 +192,95 @@ def probe():
             lines.append("FAIL %s %.1fs %r" % (ep, time.time() - t0, ex))
     os.makedirs("data", exist_ok=True); open("data/probe.txt", "w").write("\n".join(lines) + "\n"); print("\n".join(lines))
 
+def short(x, n=280):
+    x = " ".join(x.split())
+    if len(x) <= n: return x
+    c = x[:n]; i = c.rfind(". ")
+    return c[:i + 1] if i > 80 else c.rstrip() + "…"
+
+def wget(u):
+    req = urllib.request.Request(u, headers={"User-Agent": UA})
+    with urllib.request.urlopen(req, timeout=20) as r: return json.load(r)
+
+def enrich(places):
+    n = 0
+    for p in places:
+        wp = p.get("wp")
+        if not wp or p.get("x"): continue
+        lang, title = wp.split(":", 1); cand = [(lang, title)]
+        try:
+            if lang != "sk":
+                j = wget("https://%s.wikipedia.org/w/api.php?action=query&titles=%s&prop=langlinks&lllang=sk&format=json&redirects=1" % (lang, urllib.parse.quote(title)))
+                for pg in j["query"]["pages"].values():
+                    for ll in pg.get("langlinks", []): cand.insert(0, ("sk", ll["*"]))
+        except Exception as ex: print("  wiki langlinks zlyhalo", title, str(ex)[:60], flush=True)
+        for lg, tt in cand:
+            try:
+                j = wget("https://%s.wikipedia.org/api/rest_v1/page/summary/%s" % (lg, urllib.parse.quote(tt.replace(" ", "_"))))
+                if j.get("extract"): p["x"] = short(j["extract"]); p["xl"] = lg; n += 1; break
+            except Exception as ex: print("  wiki zlyhalo", lg, tt, str(ex)[:60], flush=True)
+        time.sleep(0.2)
+    print("Popisy z Wikipedie:", n, flush=True)
+
+def pkey(p): return (p["n"].lower(), round(p["la"], 3), round(p["lo"], 3))
+
+def collect_places(d):
+    seen = set(); allp = []
+    for fn in sorted(os.listdir(d)):
+        if re.match(r"^-?\d+_-?\d+\.json$", fn):
+            for p in json.load(open(os.path.join(d, fn), encoding="utf-8"))["p"]:
+                if pkey(p) not in seen: seen.add(pkey(p)); allp.append(p)
+    return allp
+
+def keep_old_text(cid, allp):
+    try: old = {pkey(p): p for p in json.load(open("data/%s-places.json" % cid, encoding="utf-8"))}
+    except Exception: return
+    for p in allp:
+        o = old.get(pkey(p))
+        if o and o.get("x") and not p.get("x"): p["x"] = o["x"]; p["xl"] = o.get("xl", "")
+
+def make_overview(d):
+    R = []; RC = []; RN = []; PK = []; WT = []; WL = []; seen = set()
+    for fn in sorted(os.listdir(d)):
+        if not re.match(r"^-?\d+_-?\d+\.json$", fn): continue
+        t = json.load(open(os.path.join(d, fn), encoding="utf-8"))
+        for r, c, n in zip(t["r"], t["rc"], t["rn"]):
+            if c > 1: continue
+            pts = dp([tuple(x) for x in r], 0.0004)
+            if len(pts) >= 2: R.append([list(p) for p in pts]); RC.append(c); RN.append(n if c == 0 else "")
+        for key_, dst, minsz in (("pk", PK, 0.003), ("wt", WT, 0.002), ("wl", WL, 0)):
+            for poly in t[key_]:
+                la = [p[0] for p in poly]; lo = [p[1] for p in poly]
+                if minsz and max(la) - min(la) < minsz and max(lo) - min(lo) < minsz: continue
+                k = (key_, json.dumps(poly[:3]))
+                if k in seen: continue
+                seen.add(k); pts = dp([tuple(x) for x in poly], 0.0003)
+                if len(pts) >= (4 if key_ != "wl" else 2): dst.append([list(p) for p in pts])
+    json.dump({"r": R, "rc": RC, "rn": RN, "pk": PK, "wt": WT, "wl": WL}, open(d + "/overview.json", "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
+    print("Prehlad: %d ciest, %d parkov, %d vody, %.2f MB" % (len(R), len(PK), len(WT), os.path.getsize(d + "/overview.json") / 1e6))
+
+def places_mode(cid, c):
+    out = Out(); s, w, n, e = c["bbox"]; sl, so = 0.07, 0.1
+    la = s
+    while la < n:
+        lo = w
+        while lo < e:
+            bb = "%f,%f,%f,%f" % (la, lo, la + sl, lo + so)
+            q = ('[out:json][timeout:90];(nwr["diet:gluten_free"~"^(only|yes)$"](%s);nwr["tourism"~"^(attraction|museum|gallery|viewpoint|zoo)$"](%s);'
+                 'nwr["historic"~"^(castle|monument|ruins)$"](%s););out center tags;') % (bb, bb, bb)
+            try: process(overpass(q)["elements"], out)
+            except Exception as ex: print("  zlyhalo:", str(ex)[:100], flush=True)
+            lo += so; time.sleep(2)
+        la += sl
+    seen = set(); allp = []
+    for t in out.t.values():
+        for p in t["p"]:
+            if pkey(p) not in seen: seen.add(pkey(p)); allp.append(p)
+    if len(allp) < 5: sys.exit("Podozrivo malo miest (%d), nezapisujem." % len(allp))
+    keep_old_text(cid, allp); enrich(allp)
+    json.dump(allp, open("data/%s-places.json" % cid, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
+    print("Miesta:", len(allp), "s webom:", sum(1 for p in allp if p.get("u")), "s menu:", sum(1 for p in allp if p.get("mu")))
+
 MAXD = [1]; ATT = [3]
 
 def fetch_area(bb, out, depth):
@@ -226,13 +323,17 @@ def write_tiles(d, out, merge):
 def main():
     cid = sys.argv[1]
     if cid == "probe": return probe()
-    areas = None
+    areas = None; mode = None
     if ":" in cid:
-        cid, al = cid.split(":", 1); areas = [int(x) for x in al.split(",") if x.strip()]
-        MAXD[0] = 2; ATT[0] = 5
+        cid, al = cid.split(":", 1)
+        if al in ("places", "overview"): mode = al
+        else:
+            areas = [int(x) for x in al.split(",") if x.strip()]; MAXD[0] = 2; ATT[0] = 5
     cities = json.load(open("data/cities.json"))
     c = next((x for x in cities if x["id"] == cid), None)
     if not c: sys.exit("Mesto %s nie je v data/cities.json" % cid)
+    if mode == "places": return places_mode(cid, c)
+    if mode == "overview": return make_overview("data/" + cid)
     out = Out(); incomplete = []
     s, w, n, e = c["bbox"]; cs, cw = 2 * TH, 2 * TW
     grid = []; la = math.floor(s / cs) * cs
@@ -261,13 +362,9 @@ def main():
     bb = c["bbox"]
     json.dump({"id": cid, "name": c["name"], "tw": TW, "th": TH, "center": [(bb[0] + bb[2]) / 2, (bb[1] + bb[3]) / 2],
                "built": datetime.datetime.now().strftime("%Y-%m-%d.%H%M"), "tiles": idx}, open(d + "/index.json", "w"), ensure_ascii=False, separators=(",", ":"))
-    seen = set(); allp = []
-    for fn in sorted(os.listdir(d)):
-        if re.match(r"^-?\d+_-?\d+\.json$", fn):
-            for p in json.load(open(os.path.join(d, fn), encoding="utf-8"))["p"]:
-                k = (p["n"].lower(), round(p["la"], 3), round(p["lo"], 3))
-                if k not in seen: seen.add(k); allp.append(p)
+    allp = collect_places(d); keep_old_text(cid, allp)
     json.dump(allp, open("data/%s-places.json" % cid, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
+    make_overview(d)
     print("Neuplne oblasti:", incomplete)
     print("Hotovo: %d dlazdic, %.1f MB" % (len(idx), sum(idx.values()) / 1e6))
 
