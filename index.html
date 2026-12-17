@@ -17,7 +17,10 @@ canvas{width:100%;height:100%;display:block;touch-action:none}
 select,.b{position:absolute;top:8px;font:inherit;font-size:15px;border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:10px;padding:7px 10px}
 select{left:8px}
 .b{cursor:pointer;line-height:1}
-#loc{right:8px}#dl{right:56px}#rst{right:104px}#cmp{left:8px;top:52px}
+#loc{right:8px}#dl{right:56px}#rst{right:104px}#flt{left:8px;top:52px}#cmp{left:8px;top:96px}
+#fp{position:absolute;left:8px;right:8px;top:92px;max-height:calc(100% - 100px);overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;box-shadow:0 4px 18px rgba(0,0,0,.3);z-index:5}
+#fp[hidden]{display:none}.fh{margin:6px 0 4px}.fw{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}
+.fc{padding:5px 10px;border:1px solid var(--line);background:var(--bg);color:var(--mut);border-radius:18px;font:inherit;font-size:13px;cursor:pointer}.fc.on{color:var(--fg);border-color:var(--fg);font-weight:600}
 #grab{flex:none;height:28px;display:flex;align-items:center;justify-content:center;gap:10px;background:var(--bg);border-bottom:1px solid var(--line);touch-action:none;cursor:ns-resize;color:var(--mut);font-size:13px;user-select:none}
 #grab i{width:44px;height:5px;border-radius:3px;background:var(--line)}
 .fs #sheet{display:none}.fs #map{flex:1 1 auto;border-bottom:0}
@@ -52,6 +55,7 @@ li.w{border-left:3px solid var(--acc);padding-left:6px;margin-left:-6px;list-sty
 </head>
 <body>
 <div id="map"><canvas id="cv"></canvas><select id="city"></select><button class="b" id="rst" aria-label="Znova stiahnuť dáta">↻</button><button class="b" id="dl" aria-label="Stiahnuť celé mesto">⬇</button><button class="b" id="loc" aria-label="Moja poloha">📍</button><button class="b" id="cmp" aria-label="Sever" style="display:none">▲</button>
+<button class="b" id="flt" aria-label="Filter kategórií">⚙ Filter</button><div id="fp" hidden></div>
 <div id="pop" hidden><button id="px" aria-label="Zavrieť">×</button><div id="pc"></div></div></div>
 <div id="grab" aria-label="Zväčšiť alebo skryť zoznam"><i></i><span id="gi">▾</span><i></i></div>
 <div id="sheet">
@@ -76,7 +80,8 @@ var CAT={restaurant:["🍽️","reštaurácia"],cafe:["☕","kaviareň"],fastfoo
 var RV={"+":"dobré.","~":"prevažne dobré, ale s výhradou.","?":"málo údajov."};
 var KD=[[/alžbet|elisabeth/i,"Najväčší gotický chrám na Slovensku, dominanta Hlavnej ulice."],[/spievaj|singing/i,"Hudobná fontána pred Štátnym divadlom."],[/urban/i,"Zvonica pri dóme sv. Alžbety."],[/jakab/i,"Neogotický palác z konca 19. storočia."],[/botanick|botanic/i,"Botanická záhrada."]];
 var TN={g:"100 % bezlepkové",y:"Celiac menu, overiť prípravu",s:"Len možnosti, riziko neznáme",b:"Obchod",a:"Zaujímavosť"},SY={g:"★",y:"◐",s:"○",b:"■",a:"◆"};
-var TW=0.015,TH=0.01;
+var TW=0.015,TH=0.01,OFF={};
+try{OFF=JSON.parse(localStorage.getItem("cf")||"{}")}catch(e){}
 var city="ke",D={},U={},me=null,sel=null,fg=1,fa=1,showH=0,V={x:0,y:0,s:1},K=1,hits=[],ptr={},dirty=true,rv=null,raf=0,tm=0,rt=0,B=0,popX=false,AP=null,loading={},nl=0,lt=0,SPR={},CSSC={},F=1.8;
 try{U=JSON.parse(localStorage.getItem("u")||"{}")}catch(e){}
 var cv=document.getElementById("cv"),ctx=cv.getContext("2d"),off=document.createElement("canvas"),octx=off.getContext("2d");
@@ -101,7 +106,7 @@ function all(){
  src.forEach(function(p){var pn=p.n.toLowerCase();if(!sd.some(function(q){var d=km(q.la,q.lo,p.la,p.lo);if(d<0.06)return true;if(d<0.6){var qn=q.n.toLowerCase();return qn.indexOf(pn)>-1||pn.indexOf(qn)>-1}return false}))o.push(p)});
  AP={c:city,l:o};return o;
 }
-function vis(){return all().filter(function(p){var u=U[id(p)]||{};return(p.t==="a"?fa:fg)&&(showH||!u.x)})}
+function vis(){return all().filter(function(p){var u=U[id(p)]||{};return(p.t==="a"?fa:fg)&&!OFF[cat(p)]&&(showH||!u.x)})}
 function fit(){var c=C[city].c;K=Math.cos(c[0]*Math.PI/180);V.x=c[1]*K;V.y=c[0];V.s=cv.clientHeight/0.022;dirty=true}
 function css(n){if(!(n in CSSC))CSSC[n]=getComputedStyle(document.body).getPropertyValue(n);return CSSC[n]}
 function themeReset(){CSSC={};SPR={};dirty=true;draw()}
@@ -242,7 +247,20 @@ function list(){
  st.textContent=(n?"Skrytých: "+n+" ":"")+(me?" Poloha zapnutá.":"");
  if(n){var b=el("a");b.textContent=showH?"(skryť)":"(zobraziť)";b.href="#";b.onclick=function(e){e.preventDefault();showH=!showH;render()};st.appendChild(b)}
 }
-function render(){draw();list()}
+var ATC=["museum","gallery","castle","church","park","viewpoint","monument","zoo","theatre","attraction"];
+function updFlt(){var n=Object.keys(OFF).filter(function(k){return OFF[k]}).length+(fg?0:1)+(fa?0:1);$("flt").textContent="⚙ Filter"+(n?" ("+n+")":"")}
+function saveCF(){try{localStorage.setItem("cf",JSON.stringify(OFF))}catch(e){}}
+function buildFp(){
+ var fp=$("fp");fp.innerHTML="";var cnt={};all().forEach(function(p){var k=cat(p);cnt[k]=(cnt[k]||0)+1});
+ function grp(title,isA,on,tog){var hd=el("div","fh"),b=el("button","fc"+(on?" on":""));b.textContent=title;b.onclick=function(){tog();buildFp();render()};hd.appendChild(b);fp.appendChild(hd);
+  var box=el("div","fw");Object.keys(CAT).forEach(function(k){if((ATC.indexOf(k)>-1)!==isA||!cnt[k])return;
+   var c=el("button","fc"+(OFF[k]?"":" on"));c.textContent=CAT[k][0]+" "+CAT[k][1]+" "+cnt[k];c.onclick=function(){OFF[k]=!OFF[k];saveCF();buildFp();render()};box.appendChild(c)});fp.appendChild(box)}
+ grp("Bezlepkové podniky",false,fg,function(){fg=!fg;$("fg").className=fg?"on":""});
+ grp("Zaujímavosti",true,fa,function(){fa=!fa;$("fa").className=fa?"on":""});
+ var r=el("button","fc");r.textContent="Zapnúť všetko";r.onclick=function(){OFF={};saveCF();fg=1;fa=1;$("fg").className="on";$("fa").className="on";buildFp();render()};
+ var x=el("button","fc");x.textContent="Zavrieť";x.style.marginLeft="6px";x.onclick=function(){fp.hidden=true};fp.appendChild(r);fp.appendChild(x);
+}
+function render(){draw();list();updFlt()}
 function parse(txt){
  var j=JSON.parse(txt),P=[],R=[],RC=[],RN=[],RB=[],PK=[],WT=[],WL=[];
  if(j.p&&j.r)return{p:j.p,r:j.r,rc:j.rc||[],rn:j.rn||[],b:j.b,pk:j.pk,wt:j.wt,wl:j.wl};
@@ -288,7 +306,7 @@ function loadIndex(c){
  }).catch(function(){if(D[c]&&D[c].tiles){dbg("Bez pripojenia, používam uloženú mapu.");return}return loadRepo(c)});
 }
 function setCity(c){
- city=c;sel=null;AP=null;$("pop").hidden=true;$("city").value=c;fit();
+ city=c;sel=null;AP=null;$("pop").hidden=true;$("fp").hidden=true;$("city").value=c;fit();
  return Promise.all([kvGet("i2:"+c),kvGet("map2:"+c),kvGet("pl:"+c),kvGet("ov:"+c)]).then(function(r){
   if(r[0]&&r[0].tiles){setIdx(c,r[0]);setPl(c,r[2]);if(r[3])try{setOv(c,JSON.parse(r[3]))}catch(e){}}else if(r[1]&&r[1].p)D[c]=r[1];
   dirty=true;render();need();return loadIndex(c);
@@ -308,6 +326,7 @@ $("city").onchange=function(){setCity(this.value)};
 $("fg").onclick=function(){fg=!fg;this.className=fg?"on":"";render()};
 $("fa").onclick=function(){fa=!fa;this.className=fa?"on":"";render()};
 $("px").onclick=hide;
+$("flt").onclick=function(){var fp=$("fp");if(fp.hidden){buildFp();fp.hidden=false}else fp.hidden=true};
 $("loc").onclick=function(){
  var st=$("stat");
  if(me){V.x=me.lo*K;V.y=me.la;dirty=true;draw();need();return}
