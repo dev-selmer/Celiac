@@ -4,6 +4,7 @@ Pouzitie: python tools/build_city.py <id>            (stiahne z Overpassu)
           python tools/build_city.py <id> --input subor.json   (spracuje hotovy export, na testovanie)"""
 import json, os, sys, math, time, shutil, re, datetime, urllib.request, urllib.parse
 TW, TH = 0.015, 0.01
+EXCLUDE = {"john a. costelloe", "hermann get", "dublin writers museum", "blackrock baths (closed)", "kilmainham jail museum"}
 UA = "celiac-map-personal/1.0 (+https://github.com/dev-selmer/Celiac)"
 EP = ["https://overpass.openstreetmap.fr/api/interpreter", "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
       "https://overpass-api.de/api/interpreter"]
@@ -92,6 +93,7 @@ def food_cat(t):
 def poi(e, out):
     t = e.get("tags", {}); nm = t.get("name")
     if not nm: return
+    if nm.lower() in EXCLUDE: return
     la = e.get("lat", (e.get("center") or {}).get("lat")); lo = e.get("lon", (e.get("center") or {}).get("lon"))
     if la is None: return
     wp = t.get("wikipedia", ""); wp = wp if re.match(r"^[a-z]{2,3}:", wp) else ""
