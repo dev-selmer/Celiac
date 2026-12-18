@@ -63,7 +63,7 @@ li.w{border-left:3px solid var(--acc);padding-left:6px;margin-left:-6px;list-sty
 <div class="chips"><button id="fg" class="on">Bezlepkové</button><button id="fa" class="on">Zaujímavosti</button></div>
 <div class="leg"><span>Odznak:</span><span><b>★</b> 100 % bezlepkové</span><span><b>◐</b> celiac menu, overiť</span><span><b>○</b> len možnosti</span><span>sivý obrys = zaujímavosť</span></div>
 <div id="list"></div>
-<div class="stat" style="margin-top:12px">Mapové dáta © prispievatelia OpenStreetMap (ODbL). Popisy a fotky z Wikipédie, keď si online.</div>
+<div class="stat" style="margin-top:12px">Mapové dáta © prispievatelia OpenStreetMap (ODbL). Popisy a fotky z Wikipédie, keď si online. Verzia 2026-12-17.1</div>
 </div>
 <script>
 var C={ke:{n:"Košice",c:[48.7164,21.2611]},du:{n:"Dublin",c:[53.3441,-6.2675]}};
@@ -76,11 +76,11 @@ var SEED=[
 {c:"du",n:"Mak (Ranelagh)",cat:"restaurant",t:"y",r:"+",rt:"Viacerí celiatici a rodičia celiatikov chvália samostatné menu a ochotný personál. Hlásenie o ochorení som nenašiel. Nie je to celá bezlepková kuchyňa.",k:"čínska",a:"Cullenswood Gardens",la:53.3226,lo:-6.2563,m:"Vyhradené bezlepkové menu.",w:"Nie celá kuchyňa."},
 {c:"du",n:"Milano (Dawson St)",cat:"restaurant",t:"y",r:"?",rt:"Našiel som len jednu recenziu celiatika: spokojný, personál pozná krížovú kontamináciu.",k:"talianska, pizza",a:"38 Dawson St",la:53.3409,lo:-6.2582,m:"Akreditácia podľa tretích strán.",w:"Over na coeliac.ie."}
 ];
-var CAT={restaurant:["🍽️","reštaurácia"],cafe:["☕","kaviareň"],fastfood:["🍔","rýchle občerstvenie"],bar:["🍸","bar"],pub:["🍺","pub"],icecream:["🍦","zmrzlináreň"],bakery:["🥐","pekáreň"],cake:["🍰","cukráreň"],shop:["🛒","obchod"],museum:["🏛️","múzeum"],gallery:["🖼️","galéria"],castle:["🏰","hrad alebo palác"],church:["⛪","kostol"],park:["🌳","park"],viewpoint:["🔭","vyhliadka"],monument:["🗿","pamätník"],zoo:["🦁","zoo"],theatre:["🎭","divadlo"],attraction:["⭐","zaujímavosť"]};
+var CAT={restaurant:["🍽️","reštaurácia"],cafe:["☕","kaviareň"],fastfood:["🍔","rýchle občerstvenie"],bar:["🍸","bar"],pub:["🍺","pub"],icecream:["🍦","zmrzlináreň"],bakery:["🥐","pekáreň"],cake:["🍰","cukráreň"],shop:["🛒","obchod"],museum:["🏛️","múzeum"],gallery:["🖼️","galéria"],castle:["🏰","hrad alebo palác"],church:["⛪","kostol"],park:["🌳","park"],viewpoint:["🔭","vyhliadka"],monument:["🗿","pamätník"],zoo:["🦁","zoo"],theatre:["🎭","divadlo"],attraction:["⭐","zaujímavosť"],nature:["⛰️","príroda"]};
 var RV={"+":"dobré.","~":"prevažne dobré, ale s výhradou.","?":"málo údajov."};
 var KD=[[/alžbet|elisabeth/i,"Najväčší gotický chrám na Slovensku, dominanta Hlavnej ulice."],[/spievaj|singing/i,"Hudobná fontána pred Štátnym divadlom."],[/urban/i,"Zvonica pri dóme sv. Alžbety."],[/jakab/i,"Neogotický palác z konca 19. storočia."],[/botanick|botanic/i,"Botanická záhrada."]];
 var TN={g:"100 % bezlepkové",y:"Celiac menu, overiť prípravu",s:"Len možnosti, riziko neznáme",b:"Obchod",a:"Zaujímavosť"},SY={g:"★",y:"◐",s:"○",b:"■",a:"◆"};
-var TW=0.015,TH=0.01,OFF={};
+var VER="2026-12-17.1",TW=0.015,TH=0.01,OFF={};
 try{OFF=JSON.parse(localStorage.getItem("cf")||"{}")}catch(e){}
 var city="ke",D={},U={},me=null,sel=null,fg=1,fa=1,showH=0,V={x:0,y:0,s:1},K=1,hits=[],ptr={},dirty=true,rv=null,raf=0,tm=0,rt=0,B=0,popX=false,AP=null,loading={},nl=0,lt=0,SPR={},CSSC={},F=1.8;
 try{U=JSON.parse(localStorage.getItem("u")||"{}")}catch(e){}
@@ -247,7 +247,7 @@ function list(){
  st.textContent=(n?"Skrytých: "+n+" ":"")+(me?" Poloha zapnutá.":"");
  if(n){var b=el("a");b.textContent=showH?"(skryť)":"(zobraziť)";b.href="#";b.onclick=function(e){e.preventDefault();showH=!showH;render()};st.appendChild(b)}
 }
-var ATC=["museum","gallery","castle","church","park","viewpoint","monument","zoo","theatre","attraction"];
+var ATC=["museum","gallery","castle","church","park","viewpoint","monument","zoo","theatre","nature","attraction"];
 function updFlt(){var n=Object.keys(OFF).filter(function(k){return OFF[k]}).length+(fg?0:1)+(fa?0:1);$("flt").textContent="⚙ Filter"+(n?" ("+n+")":"")}
 function saveCF(){try{localStorage.setItem("cf",JSON.stringify(OFF))}catch(e){}}
 function buildFp(){
@@ -366,7 +366,15 @@ gr.addEventListener("pointermove",function(e){if(!gdrag)return;gdy=e.clientY-gm;
 gr.addEventListener("pointerup",function(e){gdrag=false;if(Math.abs(gdy)<=8&&Date.now()-gt<500)fsSet(!document.body.classList.contains("fs"))});
 try{if(localStorage.getItem("fs")==="1"){document.body.classList.add("fs");$("gi").textContent="▴"}}catch(e){}
 if(window.ResizeObserver)new ResizeObserver(function(){dirty=true;draw()}).observe($("map"));
-if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js");
+function chkUpdate(){
+ if(!navigator.onLine||sessionStorage.getItem("upd"))return;
+ fetch("index.html?v="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){
+  var m=t.match(/var VER="([^"]+)"/);
+  if(m&&m[1]!==VER){sessionStorage.setItem("upd","1");(window.caches?caches.keys().then(function(k){return Promise.all(k.map(function(n){return caches.delete(n)}))}):Promise.resolve()).then(function(){location.reload()})}
+ }).catch(function(){});
+}
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").then(function(r){try{r.update()}catch(e){}});
+chkUpdate();
 fillSel();
 setCity("ke").then(function(){
  Object.keys(C).forEach(function(k){if(k!==city)kvGet("i2:"+k).then(function(i){if(i&&i.tiles)setIdx(k,i);loadIndex(k)})});
