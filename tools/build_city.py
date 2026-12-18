@@ -322,6 +322,16 @@ def places_mode(cid, c):
                     if nm2 and re.search(en["rx"], nm2, re.I):
                         o2 = Out(); poi(e2, o2, force={"t": en["t"], "m": en.get("m", "")})
                         for t2 in o2.t.values(): cur += t2["p"]; hit += len(t2["p"])
+                if not hit and en.get("street"):
+                    try:
+                        q2 = '[out:json][timeout:60];nwr["addr:street"="%s"]["addr:housenumber"~"(^|/)%s$"](%s);out center tags;' % (en["street"], en["hn"], bbq)
+                        for e0 in overpass(q2)["elements"][:1]:
+                            la0 = e0.get("lat", (e0.get("center") or {}).get("lat")); lo0 = e0.get("lon", (e0.get("center") or {}).get("lon"))
+                            if la0 is None: continue
+                            tg = dict(en.get("tags") or {"amenity": "restaurant"}); tg.update({"name": en["name"], "addr:street": en["street"], "addr:housenumber": en["hn"]})
+                            o2 = Out(); poi({"type": "node", "id": e0["id"], "lat": la0, "lon": lo0, "tags": tg}, o2, force={"t": en["t"], "m": en.get("m", "")})
+                            for t2 in o2.t.values(): cur += t2["p"]; hit += len(t2["p"])
+                    except Exception as ex: print("  adresa zlyhala:", str(ex)[:100], flush=True)
                 print("  zoznam:", en["rx"], "->", hit, "miest", flush=True)
         except Exception as ex: print("  zoznam zlyhal:", str(ex)[:120], flush=True)
     ci = {p.get("i") for p in cur}
