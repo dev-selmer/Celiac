@@ -1,0 +1,82 @@
+[
+{
+"rx": "^BuJo",
+"t": "y",
+"m": "Burgre s bezlepkovými žemľami a hranolkami smaženými na vyhradených fritézach."
+},
+{
+"rx": "Yamamori",
+"t": "s",
+"m": "Japonská kuchyňa s veľkým výberom bezlepkových jedál (sushi, sashimi, bento, ryža). K dispozícii je bezlepková sójová aj teriyaki omáčka."
+},
+{
+"rx": "Woollen Mills",
+"t": "y",
+"m": "Reštaurácia pri moste Ha'penny Bridge s bezlepkovým chlebom a vyhradenou fritézou na hranolky. Bezlepkové jedlá sú v menu označené."
+},
+{
+"rx": "^Boojum",
+"t": "y",
+"m": "Mexická burrito reštaurácia. Miestni celiatici ju chvália za spôsob prípravy burrito bowl bez krížovej kontaminácie."
+},
+{
+"rx": "Beshoff",
+"t": "y",
+"m": "Fish and chips s oddelenou fritézou a bezlepkovým cestíčkom (v niektorých pobočkách alebo dňoch). Pred návštevou si to overte telefonicky."
+},
+{
+"rx": "Leo Burdock",
+"t": "s",
+"m": "Slávny podnik s fish and chips. Bezlepkové jedlá sú dostupné len v niektorých pobočkách alebo dňoch, vopred si to overte."
+},
+{
+"rx": "Monty",
+"t": "y",
+"m": "Nepálska kuchyňa. Personál kontroluje, či sú jedlá bezpečné pre celiatikov, nielen bezlepkové."
+},
+{
+"rx": "^SOUP",
+"t": "y",
+"m": "Ramen podnik, ktorý myslí na celiatikov: väčšina jedál sa pripravuje s ryžovou múkou a bezlepkovou sójovou omáčkou."
+},
+{
+"rx": "Abbey Tavern",
+"t": "y",
+"m": "Írsky hostinec v Howthe s vyhradeným bezlepkovým menu."
+},
+{
+"rx": "^The Church",
+"t": "y",
+"m": "Bar a reštaurácia v bývalom kostole na Mary Street. Ponúka bezlepkové menu pre celiatikov."
+},
+{
+"rx": "^Saba",
+"t": "s",
+"m": "Thajská reštaurácia na South William Street. Ponúka bezlepkové kari."
+},
+{
+"rx": "^Salamanca",
+"t": "s",
+"m": "Španielska tapas reštaurácia s dobrým výberom jedál vhodných pre celiatikov."
+},
+{
+"rx": "^Chopped",
+"t": "s",
+"m": "Šalátový podnik. Všetky dresingy sú bez lepku a bez mliečnych výrobkov."
+},
+{
+"rx": "Flanagan",
+"t": "s",
+"m": "Reštaurácia na O'Connell Street (raňajky, obed, večera), ktorá myslí na celiatikov."
+},
+{
+"rx": "Honey Truffle",
+"t": "s",
+"m": "Malá kaviareň s množstvom bezlepkových, bezmliečnych a vegánskych jedál."
+},
+{
+"rx": "Cornucopia",
+"t": "s",
+"m": "Vegetariánska reštaurácia v centre mesta, ktorá je veľmi pozorná k alergénom."
+}
+]
