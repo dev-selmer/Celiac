@@ -35,7 +35,7 @@
 "m": "Nepálska kuchyňa. Personál kontroluje, či sú jedlá bezpečné pre celiatikov, nielen bezlepkové."
 },
 {
-"rx": "^SOUP",
+"rx": "^SOUP.?Ramen",
 "t": "y",
 "m": "Ramen podnik, ktorý myslí na celiatikov: väčšina jedál sa pripravuje s ryžovou múkou a bezlepkovou sójovou omáčkou."
 },
@@ -65,7 +65,7 @@
 "m": "Šalátový podnik. Všetky dresingy sú bez lepku a bez mliečnych výrobkov."
 },
 {
-"rx": "Flanagan",
+"rx": "^Flanagan.?s Restaurant",
 "t": "s",
 "m": "Reštaurácia na O'Connell Street (raňajky, obed, večera), ktorá myslí na celiatikov."
 },
