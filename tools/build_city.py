@@ -90,7 +90,22 @@ def food_cat(t):
     if s: return "shop"
     return "restaurant"
 
-def poi(e, out):
+GFRX = re.compile(r"gluten|glut[eé]n|coeliac|celiac|bezlep|bezgluten", re.I)
+FOODA = ("restaurant", "cafe", "fast_food", "bar", "pub", "ice_cream", "biergarten", "food_court")
+
+def poiq(b):
+    cl = ['nwr["diet:gluten_free"~"^(only|yes|limited)$"]({b});',
+          'nwr["name"~"gluten|glutén|coeliac|celiac|bezlep|bezgluten",i]["amenity"~"^(restaurant|cafe|fast_food|bar|pub|ice_cream|food_court)$"]({b});',
+          'nwr["name"~"gluten|glutén|coeliac|celiac|bezlep|bezgluten",i]["shop"~"^(bakery|pastry|confectionery|deli|health_food|supermarket|convenience)$"]({b});',
+          'nwr["cuisine"~"gluten"]({b});',
+          'nwr["tourism"~"^(attraction|museum|gallery|viewpoint|zoo|theme_park|aquarium)$"]({b});',
+          'nwr["historic"~"^(castle|fort|manor|monument|ruins|archaeological_site|church)$"]["wikipedia"]({b});',
+          'nwr["amenity"~"^(place_of_worship|theatre|arts_centre)$"]["wikipedia"]({b});',
+          'nwr["leisure"~"^(park|garden|nature_reserve)$"]["wikipedia"]({b});',
+          'nwr["natural"~"^(peak|beach|cave_entrance)$"]["name"]({b});']
+    return "(" + "".join(cl).format(b=b) + ");out center tags;"
+
+def poi(e, out, force=None):
     t = e.get("tags", {}); nm = t.get("name")
     if not nm: return
     if nm.lower() in EXCLUDE: return
@@ -105,23 +120,37 @@ def poi(e, out):
     web = url(t.get("website") or t.get("contact:website") or t.get("url"))
     menu = url(t.get("website:menu") or t.get("menu:url") or t.get("contact:menu"))
     g = t.get("diet:gluten_free")
-    if g in ("only", "yes"):
-        cat = food_cat(t); tier = "b" if cat == "shop" else ("g" if g == "only" else "s")
+    foodish = t.get("amenity") in FOODA or bool(t.get("shop"))
+    namegf = foodish and (bool(GFRX.search(nm)) or "gluten" in (t.get("cuisine") or ""))
+    if force or g in ("only", "yes", "limited") or namegf:
+        cat = food_cat(t)
+        tier = (force or {}).get("t") or ("b" if cat == "shop" else ("g" if g == "only" else "s"))
+        if tier == "b" and cat != "shop": tier = "s"
         p = {"n": nm, "t": tier, "cat": cat, "la": round(la, 6), "lo": round(lo, 6),
              "k": (t.get("cuisine") or "").replace("_", " ").replace(";", ", "), "a": ad, "h": t.get("opening_hours", ""),
-             "m": "Podľa OpenStreetMap, nezávisle neoverené."}
+             "m": (force or {}).get("m") or "Podľa OpenStreetMap, nezávisle neoverené."}
     else:
-        tr = t.get("tourism"); hi = t.get("historic")
-        cat = {"museum": "museum", "gallery": "gallery", "viewpoint": "viewpoint", "zoo": "zoo", "attraction": "attraction"}.get(tr)
-        if hi == "castle": cat = "castle"
-        elif hi in ("monument", "ruins"): cat = "monument"
+        tr = t.get("tourism"); hi = t.get("historic"); am = t.get("amenity"); le = t.get("leisure"); na = t.get("natural")
+        cat = {"museum": "museum", "gallery": "gallery", "viewpoint": "viewpoint", "zoo": "zoo", "attraction": "attraction",
+               "theme_park": "attraction", "aquarium": "attraction"}.get(tr)
+        if hi in ("castle", "fort", "manor"): cat = "castle"
+        elif hi in ("monument", "ruins", "archaeological_site"): cat = "monument"
+        elif hi == "church": cat = "church"
+        if am == "place_of_worship": cat = "church"
+        elif am in ("theatre", "arts_centre"): cat = "theatre"
+        if le in ("park", "garden", "nature_reserve"): cat = "park"
+        if na in ("peak", "beach", "cave_entrance"): cat = "nature"
         if not cat or t.get("attraction") == "animal" or t.get("memorial"): return
-        good = wp or (cat in ("museum", "gallery", "castle") and t.get("wikidata"))
+        if cat in ("museum", "gallery", "castle"): good = wp or t.get("wikidata") or web
+        elif cat == "attraction": good = wp or web
+        elif cat in ("nature", "viewpoint", "zoo"): good = True
+        else: good = wp
         if not good: return
-        p = {"n": nm, "t": "a", "cat": cat, "la": round(la, 6), "lo": round(lo, 6), "k": tr or hi or "", "a": ad,
+        p = {"n": nm, "t": "a", "cat": cat, "la": round(la, 6), "lo": round(lo, 6), "k": tr or hi or am or le or na or "", "a": ad,
              "h": t.get("opening_hours", ""), "m": t.get("description:sk") or t.get("description") or "", "wp": wp}
     if web: p["u"] = web
     if menu: p["mu"] = menu
+    p["i"] = "%s%s" % ((e.get("type") or "x")[0], e.get("id"))
     dk = (nm.lower(), round(la, 3), round(lo, 3))
     if dk in out.names: return
     out.names.add(dk)
@@ -163,8 +192,7 @@ def query(bb):
             "way[\"leisure\"~\"^(park|garden|nature_reserve)$\"](%s);way[\"natural\"~\"^(water|wood)$\"](%s);"
             "way[\"landuse\"~\"^(forest|reservoir)$\"](%s);way[\"waterway\"~\"^(river|canal|riverbank|dock)$\"](%s);"
             "rel[\"leisure\"~\"^(park|garden)$\"](%s);rel[\"natural\"=\"water\"](%s);rel[\"waterway\"=\"riverbank\"](%s););out geom;"
-            "(nwr[\"diet:gluten_free\"~\"^(only|yes)$\"](%s);nwr[\"tourism\"~\"^(attraction|museum|gallery|viewpoint|zoo)$\"](%s);"
-            "nwr[\"historic\"~\"^(castle|monument|ruins)$\"](%s););out center tags;") % ((ROADS,) + (b,) * 12)
+            ) % ((ROADS,) + (b,) * 9) + poiq(b)
 
 def overpass(q):
     last = None
@@ -268,20 +296,44 @@ def places_mode(cid, c):
         lo = w
         while lo < e:
             bb = "%f,%f,%f,%f" % (la, lo, la + sl, lo + so)
-            q = ('[out:json][timeout:90];(nwr["diet:gluten_free"~"^(only|yes)$"](%s);nwr["tourism"~"^(attraction|museum|gallery|viewpoint|zoo)$"](%s);'
-                 'nwr["historic"~"^(castle|monument|ruins)$"](%s););out center tags;') % (bb, bb, bb)
-            try: process(overpass(q)["elements"], out)
+            try: process(overpass("[out:json][timeout:90];" + poiq(bb))["elements"], out)
             except Exception as ex: print("  zlyhalo:", str(ex)[:100], flush=True)
             lo += so; time.sleep(2)
         la += sl
-    seen = set(); allp = []
+    allp = []; seen = set()
     for t in out.t.values():
         for p in t["p"]:
             if pkey(p) not in seen: seen.add(pkey(p)); allp.append(p)
+    # overene podniky zo zoznamu data/curated-<id>.json (hladaju sa podla nazvu)
+    cur = []
+    try: ents = json.load(open("data/curated-%s.json" % cid, encoding="utf-8"))
+    except Exception: ents = []
+    if ents:
+        bbq = "%f,%f,%f,%f" % tuple(c["bbox"]); cl = ""
+        for en in ents:
+            cl += ('nwr["name"~"%s",i]["amenity"~"^(restaurant|cafe|fast_food|bar|pub|ice_cream|food_court)$"](%s);'
+                   'nwr["name"~"%s",i]["shop"~"^(bakery|pastry|confectionery|deli|health_food|supermarket|convenience)$"](%s);') % (en["rx"], bbq, en["rx"], bbq)
+        try:
+            els = overpass("[out:json][timeout:120];(" + cl + ");out center tags;")["elements"]
+            for en in ents:
+                hit = 0
+                for e2 in els:
+                    nm2 = (e2.get("tags") or {}).get("name", "")
+                    if nm2 and re.search(en["rx"], nm2, re.I):
+                        o2 = Out(); poi(e2, o2, force={"t": en["t"], "m": en.get("m", "")})
+                        for t2 in o2.t.values(): cur += t2["p"]; hit += len(t2["p"])
+                print("  zoznam:", en["rx"], "->", hit, "miest", flush=True)
+        except Exception as ex: print("  zoznam zlyhal:", str(ex)[:120], flush=True)
+    ci = {p.get("i") for p in cur}
+    allp = [p for p in allp if p.get("i") not in ci] + cur
+    seen = set(); ap2 = []
+    for p in allp:
+        if pkey(p) not in seen: seen.add(pkey(p)); ap2.append(p)
+    allp = ap2
     if len(allp) < 5: sys.exit("Podozrivo malo miest (%d), nezapisujem." % len(allp))
     keep_old_text(cid, allp); enrich(allp)
     json.dump(allp, open("data/%s-places.json" % cid, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
-    print("Miesta:", len(allp), "s webom:", sum(1 for p in allp if p.get("u")), "s menu:", sum(1 for p in allp if p.get("mu")))
+    print("Miesta:", len(allp), "bezlepkove:", sum(1 for p in allp if p["t"] != "a"), "s webom:", sum(1 for p in allp if p.get("u")), "s menu:", sum(1 for p in allp if p.get("mu")))
 
 MAXD = [1]; ATT = [3]
 
