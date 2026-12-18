@@ -17,7 +17,13 @@
 {
 "rx": "Bastili",
 "t": "y",
-"m": "Malá reštaurácia s obedovým menu, ktoré je podľa celiatikov bezlepkové a zdravé."
+"m": "Malá reštaurácia s obedovým menu, ktoré je podľa celiatikov bezlepkové a zdravé.",
+"street": "Alžbetina",
+"hn": "36",
+"name": "Bastili",
+"tags": {
+"amenity": "restaurant"
+}
 },
 {
 "rx": "La Hacienda",
@@ -27,7 +33,14 @@
 {
 "rx": "Healthy Pizza",
 "t": "s",
-"m": "Pizza a cestoviny s bezlepkovými možnosťami."
+"m": "Pizza a cestoviny s bezlepkovými možnosťami.",
+"street": "Strojárenská",
+"hn": "13",
+"name": "Healthy Pizza",
+"tags": {
+"amenity": "restaurant",
+"cuisine": "pizza"
+}
 },
 {
 "rx": "Passage Pizza",
@@ -57,7 +70,13 @@
 {
 "rx": "Rawlia",
 "t": "y",
-"m": "Cukrárenská výroba bezlepkových a vegánskych zákuskov."
+"m": "Cukrárenská výroba bezlepkových a vegánskych zákuskov.",
+"street": "Južná trieda",
+"hn": "48",
+"name": "Rawlia Cakes",
+"tags": {
+"shop": "pastry"
+}
 },
 {
 "rx": "Pizzalino",
