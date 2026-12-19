@@ -63,7 +63,7 @@ li.w{border-left:3px solid var(--acc);padding-left:6px;margin-left:-6px;list-sty
 <div class="chips"><button id="fg" class="on">Bezlepkové</button><button id="fa" class="on">Zaujímavosti</button></div>
 <div class="leg"><span>Odznak:</span><span><b>★</b> 100 % bezlepkové</span><span><b>◐</b> celiac menu, overiť</span><span><b>○</b> len možnosti</span><span>sivý obrys = zaujímavosť</span></div>
 <div id="list"></div>
-<div class="stat" style="margin-top:12px">Mapové dáta © prispievatelia OpenStreetMap (ODbL). Popisy a fotky z Wikipédie, keď si online. Verzia 2026-12-17.2</div>
+<div class="stat" style="margin-top:12px">Mapové dáta © prispievatelia OpenStreetMap (ODbL). Popisy a fotky z Wikipédie, keď si online. Verzia 2026-12-19.1</div>
 </div>
 <script>
 var C={ke:{n:"Košice",c:[48.7164,21.2611]},du:{n:"Dublin",c:[53.3441,-6.2675]}};
@@ -80,7 +80,7 @@ var CAT={restaurant:["🍽️","reštaurácia"],cafe:["☕","kaviareň"],fastfoo
 var RV={"+":"dobré.","~":"prevažne dobré, ale s výhradou.","?":"málo údajov."};
 var KD=[[/alžbet|elisabeth/i,"Najväčší gotický chrám na Slovensku, dominanta Hlavnej ulice."],[/spievaj|singing/i,"Hudobná fontána pred Štátnym divadlom."],[/urban/i,"Zvonica pri dóme sv. Alžbety."],[/jakab/i,"Neogotický palác z konca 19. storočia."],[/botanick|botanic/i,"Botanická záhrada."]];
 var TN={g:"100 % bezlepkové",y:"Celiac menu, overiť prípravu",s:"Len možnosti, riziko neznáme",b:"Obchod",a:"Zaujímavosť"},SY={g:"★",y:"◐",s:"○",b:"■",a:"◆"};
-var VER="2026-12-17.2",TW=0.015,TH=0.01,OFF={};
+var VER="2026-12-19.1",TW=0.015,TH=0.01,OFF={};
 try{OFF=JSON.parse(localStorage.getItem("cf")||"{}")}catch(e){}
 var city="ke",D={},U={},me=null,sel=null,fg=1,fa=1,showH=0,V={x:0,y:0,s:1},K=1,hits=[],ptr={},dirty=true,rv=null,raf=0,tm=0,rt=0,B=0,popX=false,AP=null,loading={},nl=0,lt=0,SPR={},CSSC={},F=1.8;
 try{U=JSON.parse(localStorage.getItem("u")||"{}")}catch(e){}
@@ -181,10 +181,13 @@ function draw(){
   var k=V.s/rv.s;ctx.save();ctx.translate(W/2,H/2);ctx.rotate(B);ctx.translate((rv.x-V.x)*V.s,-(rv.y-V.y)*V.s);ctx.rotate(-rv.b);ctx.scale(k,k);ctx.drawImage(off,-W*F/2,-H*F/2,W*F,H*F);ctx.restore();
  }
  hits=[];var mu=css("--mut"),fgc=css("--fg");
- vis().forEach(function(p){if(p.t==="a"&&V.s<9000)return;var q=pt(p.la,p.lo),x=q[0],y=q[1];if(x<-20||y<-20||x>W+20||y>H+20)return;
-  hits.push({p:p,x:x,y:y});mark(p,x,y);
-  if(sel===id(p)){ctx.strokeStyle=fgc;ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(x,y,18,0,7);ctx.stroke()}
-  if(V.s>24000){ctx.textAlign="left";ctx.fillStyle=mu;ctx.font="10px system-ui";ctx.fillText(p.n.slice(0,22),x+17,y+3)}});
+ var vs=[];vis().forEach(function(p){if(p.t==="a"&&V.s<9000)return;var q=pt(p.la,p.lo);if(q[0]<-20||q[1]<-20||q[0]>W+20||q[1]>H+20)return;vs.push({p:p,x:q[0],y:q[1]})});
+ vs.sort(function(a,b){return"gysba".indexOf(a.p.t)-"gysba".indexOf(b.p.t)});
+ var cl=[];vs.forEach(function(v){for(var i=0;i<cl.length;i++){var c=cl[i];if(Math.abs(c.x-v.x)<24&&Math.abs(c.y-v.y)<24){c.g.push(v.p);return}}cl.push({p:v.p,x:v.x,y:v.y,g:[v.p]})});
+ cl.forEach(function(c){var x=c.x,y=c.y;hits.push(c);mark(c.p,x,y);
+  if(c.g.length>1){ctx.beginPath();ctx.arc(x+11,y+11,8,0,7);ctx.fillStyle=fgc;ctx.fill();ctx.fillStyle=css("--card");ctx.font="bold 10px system-ui";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(String(c.g.length),x+11,y+12)}
+  if(c.g.some(function(p){return sel===id(p)})){ctx.strokeStyle=fgc;ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(x,y,18,0,7);ctx.stroke()}
+  if(V.s>24000&&c.g.length===1){ctx.textAlign="left";ctx.fillStyle=mu;ctx.font="10px system-ui";ctx.fillText(c.p.n.slice(0,22),x+17,y+3)}});
  if(me){var q=pt(me.la,me.lo),x=q[0],y=q[1];ctx.fillStyle="rgba(47,111,228,.2)";ctx.beginPath();ctx.arc(x,y,14,0,7);ctx.fill();ctx.fillStyle=css("--me");ctx.strokeStyle="#fff";ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,y,6,0,7);ctx.fill();ctx.stroke()}
  var cm=$("cmp");cm.style.display=Math.abs(B)>0.03?"":"none";cm.style.transform="rotate("+(-B)+"rad)";
 }
@@ -231,6 +234,12 @@ function show(p){
  var b1=el("button");b1.textContent="Overené dnes";b1.onclick=function(){var s2=U[i]=U[i]||{};s2.v=new Date().toLocaleDateString("sk-SK");save();show(p)};a.appendChild(b1);
  var b2=el("button");b2.textContent=u.x?"Obnoviť":"Zatvorené, skryť";b2.onclick=function(){var s2=U[i]=U[i]||{};s2.x=s2.x?0:1;save();$("pop").hidden=true;sel=null;render()};a.appendChild(b2);
  pc.appendChild(a);$("pop").hidden=false;draw();list();
+}
+function clusterTap(b){
+ if(V.s<60000){var la=0,lo=0;b.g.forEach(function(p){la+=p.la;lo+=p.lo});V.x=(lo/b.g.length)*K;V.y=la/b.g.length;V.s=Math.min(2e6,V.s*2.4);view();return}
+ var pc=$("pc");pc.innerHTML="";var t=el("h3");t.textContent="Na tomto mieste je viac podnikov";pc.appendChild(t);
+ var box=el("div","acts");b.g.forEach(function(p){var bt=el("button");bt.textContent=(CAT[cat(p)]||CAT.attraction)[0]+" "+p.n;bt.onclick=function(){show(p)};box.appendChild(bt)});
+ pc.appendChild(box);$("pop").hidden=false;
 }
 function hide(){$("pop").hidden=true;sel=null;draw();list()}
 function list(){
@@ -353,7 +362,7 @@ cv.addEventListener("pointerup",function(e){
  if(Math.hypot(e.clientX-p.x0,e.clientY-p.y0)<8&&Date.now()-p.t<400&&!Object.keys(ptr).length){
   var r=cv.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top,b=null,bd=26;
   hits.forEach(function(h){var d=Math.hypot(h.x-x,h.y-y);if(d<bd){bd=d;b=h}});
-  if(b)show(b.p);else if(!$("pop").hidden)hide();
+  if(b){if(b.g&&b.g.length>1)clusterTap(b);else show(b.p)}else if(!$("pop").hidden)hide();
  }
 });
 cv.addEventListener("pointercancel",function(e){delete ptr[e.pointerId]});
