@@ -252,6 +252,36 @@ def enrich(places):
         time.sleep(0.2)
     print("Popisy z Wikipedie:", n, flush=True)
 
+def _norm(n): return re.sub(r"[^a-z0-9áäčďéíľĺňóôŕšťúýž]", "", n.lower())
+
+def _kmd(a, b, c, d):
+    r = math.pi / 180; x = (d - b) * r * math.cos((a + c) / 2 * r); y = (c - a) * r
+    return math.hypot(x, y) * 6371
+
+def dedupe_places(P):
+    """Zluci zaznamy toho isteho miesta: rovnaky nazov do 150 m, alebo jeden nazov obsahuje druhy do 60 m."""
+    n = len(P); par = list(range(n))
+    def f(i):
+        while par[i] != i: par[i] = par[par[i]]; i = par[i]
+        return i
+    for i in range(n):
+        for j in range(i + 1, n):
+            na, nb = _norm(P[i]["n"]), _norm(P[j]["n"])
+            if not na or not nb: continue
+            d = _kmd(P[i]["la"], P[i]["lo"], P[j]["la"], P[j]["lo"])
+            if (na == nb and d < 0.15) or ((na.startswith(nb) or nb.startswith(na)) and d < 0.06): par[f(i)] = f(j)
+    groups = {}
+    for i in range(n): groups.setdefault(f(i), []).append(P[i])
+    out = []
+    for g in groups.values():
+        score = lambda p: (1 if p.get("m") and not p["m"].startswith("Podľa") else 0, 1 if p.get("x") else 0, bool(p.get("mu")) + bool(p.get("u")), len(p["n"]))
+        g.sort(key=score, reverse=True); k = g[0]
+        for o in g[1:]:
+            for fld in ("u", "mu", "x", "xl", "a", "h", "wp"):
+                if o.get(fld) and not k.get(fld): k[fld] = o[fld]
+        out.append(k)
+    return out
+
 def pkey(p): return (p["n"].lower(), round(p["la"], 3), round(p["lo"], 3))
 
 def collect_places(d):
@@ -341,6 +371,7 @@ def places_mode(cid, c):
         if pkey(p) not in seen: seen.add(pkey(p)); ap2.append(p)
     allp = ap2
     if len(allp) < 5: sys.exit("Podozrivo malo miest (%d), nezapisujem." % len(allp))
+    allp = dedupe_places(allp)
     keep_old_text(cid, allp); enrich(allp)
     json.dump(allp, open("data/%s-places.json" % cid, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
     print("Miesta:", len(allp), "bezlepkove:", sum(1 for p in allp if p["t"] != "a"), "s webom:", sum(1 for p in allp if p.get("u")), "s menu:", sum(1 for p in allp if p.get("mu")))
@@ -426,7 +457,7 @@ def main():
     bb = c["bbox"]
     json.dump({"id": cid, "name": c["name"], "tw": TW, "th": TH, "center": [(bb[0] + bb[2]) / 2, (bb[1] + bb[3]) / 2],
                "built": datetime.datetime.now().strftime("%Y-%m-%d.%H%M"), "tiles": idx}, open(d + "/index.json", "w"), ensure_ascii=False, separators=(",", ":"))
-    allp = collect_places(d); keep_old_text(cid, allp)
+    allp = dedupe_places(collect_places(d)); keep_old_text(cid, allp)
     json.dump(allp, open("data/%s-places.json" % cid, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
     make_overview(d)
     print("Neuplne oblasti:", incomplete)
