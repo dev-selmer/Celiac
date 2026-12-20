@@ -17,7 +17,7 @@ canvas{width:100%;height:100%;display:block;touch-action:none}
 select,.b{position:absolute;top:8px;font:inherit;font-size:15px;border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:10px;padding:7px 10px}
 select{left:8px}
 .b{cursor:pointer;line-height:1}
-#loc{right:8px}#dl{right:56px}#rst{right:104px}#flt{left:8px;top:52px}#cmp{left:8px;top:96px}
+#loc{right:8px}#flt{left:8px;top:52px}#cmp{left:8px;top:96px}
 #fp{position:absolute;left:8px;right:8px;top:92px;max-height:calc(100% - 100px);overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;box-shadow:0 4px 18px rgba(0,0,0,.3);z-index:5}
 #fp[hidden]{display:none}.fh{margin:6px 0 4px}.fw{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}
 .fc{padding:5px 10px;border:1px solid var(--line);background:var(--bg);color:var(--mut);border-radius:18px;font:inherit;font-size:13px;cursor:pointer}
@@ -52,7 +52,6 @@ li.w{border-left:3px solid var(--acc);padding-left:6px;margin-left:-6px;list-sty
 .sym.a{color:var(--mut)}
 .d{font-size:13px;color:var(--mut);white-space:nowrap}
 #cardb{left:8px;top:96px}
-#cmp{top:140px!important}
 #addp{position:absolute;left:8px;right:8px;top:92px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;box-shadow:0 4px 18px rgba(0,0,0,.3);z-index:6;display:flex;flex-direction:column;gap:6px}
 #addp[hidden]{display:none}
 #addp input,#addp select,#addp textarea,textarea.nt{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--bg);color:var(--fg);border-radius:8px;padding:6px 8px}
@@ -64,20 +63,48 @@ textarea.nt{width:100%;margin-top:8px;resize:none}
 #wc .big{font-size:19px;line-height:1.45}#wc li{margin:6px 0}
 #wcx{font:inherit;font-size:16px;padding:8px 14px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--fg)}
 .fc.on{background:var(--acc);color:#fff;border-color:var(--acc);font-weight:600}
+#menub{right:56px}
+#mp{position:absolute;right:8px;top:52px;width:min(310px,calc(100% - 16px));background:var(--card);border:1px solid var(--line);border-radius:14px;padding:6px;box-shadow:0 4px 18px rgba(0,0,0,.3);z-index:6}
+#mp[hidden]{display:none}
+.mi{display:block;width:100%;text-align:left;font:inherit;font-size:15px;padding:10px 12px;border:0;background:none;color:var(--fg);border-radius:10px;cursor:pointer}
+.mi small{display:block;font-size:12px;color:var(--mut);margin-top:1px}
+.mi:active{background:var(--bg)}
+#tt{position:absolute;left:50%;transform:translateX(-50%);bottom:12px;max-width:90%;background:rgba(0,0,0,.78);color:#fff;font-size:13px;padding:6px 12px;border-radius:14px;opacity:0;transition:opacity .3s;pointer-events:none;z-index:7;text-align:center}
+#hp{position:fixed;inset:0;z-index:50;background:var(--bg);color:var(--fg);overflow:auto;padding:calc(env(safe-area-inset-top,0px) + 14px) 18px 30px}
+#hp[hidden]{display:none}#hp h2{font-size:24px;margin:14px 0 8px}#hp .big{font-size:16px;line-height:1.5;padding-left:20px}#hp li{margin:8px 0}
+#hpx{font:inherit;font-size:16px;padding:8px 14px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--fg)}
 </style>
 </head>
 <body>
-<div id="map"><canvas id="cv"></canvas><select id="city"></select><button class="b" id="rst" aria-label="Znova stiahnuť dáta">↻</button><button class="b" id="dl" aria-label="Stiahnuť celé mesto">⬇</button><button class="b" id="loc" aria-label="Moja poloha">📍</button><button class="b" id="cmp" aria-label="Sever" style="display:none">▲</button>
-<button class="b" id="flt" aria-label="Filter kategórií">⚙ Filter</button><div id="fp" hidden></div><button class="b" id="cardb" aria-label="Karta pre čašníka">🗣 Karta</button>
-<div id="addp" hidden><b>Nové miesto</b><input id="an" placeholder="Názov miesta"><select id="ac"></select><select id="at"><option value="g">★ 100 % bezlepkové</option><option value="y">◐ Celiac menu, overiť</option><option value="s" selected>○ Len možnosti</option><option value="b">■ Obchod</option><option value="a">◆ Zaujímavosť (nie jedlo)</option></select><textarea id="am" rows="2" placeholder="Poznámka (voliteľné)"></textarea><div class="acts"><button id="asv">Uložiť</button><button id="acn">Zrušiť</button></div></div>
+<div id="map"><canvas id="cv"></canvas><select id="city"></select><button class="b" id="menub" aria-label="Menu">☰</button><button class="b" id="loc" aria-label="Moja poloha">📍</button><button class="b" id="cmp" aria-label="Sever" style="display:none">▲</button>
+<button class="b" id="flt" aria-label="Filter kategórií">⚙ Filter</button><div id="fp" hidden></div><div id="mp" hidden>
+<button class="mi" id="addb">＋ Pridať miesto<small>Aj z odkazu alebo súradníc z Google Máp</small></button>
+<button class="mi" id="cardb">🗣 Karta pre čašníka<small>Veta v angličtine o celiakii</small></button>
+<button class="mi" id="dl">⬇ Stiahnuť mesto offline<small>Aby mapa fungovala bez internetu (rob to na Wi‑Fi)</small></button>
+<button class="mi" id="rst">↻ Obnoviť dáta mesta<small>Ak niečo chýba alebo sa nenačítalo</small></button>
+<button class="mi" id="helpb">❔ Ako to funguje<small>Gestá a vysvetlenie ikon</small></button>
+</div><div id="tt"></div>
+<div id="addp" hidden><b>Nové miesto</b><input id="ag" placeholder="Odkaz z Google Máp alebo súradnice (voliteľné)"><div id="agm" class="s"></div><input id="an" placeholder="Názov miesta"><select id="ac"></select><select id="at"><option value="g">★ 100 % bezlepkové</option><option value="y">◐ Celiac menu, overiť</option><option value="s" selected>○ Len možnosti</option><option value="b">■ Obchod</option><option value="a">◆ Zaujímavosť (nie jedlo)</option></select><textarea id="am" rows="2" placeholder="Poznámka (voliteľné)"></textarea><div class="acts"><button id="asv">Uložiť</button><button id="acn">Zrušiť</button></div></div>
 <div id="pop" hidden><button id="px" aria-label="Zavrieť">×</button><div id="pc"></div></div></div>
 <div id="grab" aria-label="Zväčšiť alebo skryť zoznam"><i></i><span id="gi">▾</span><i></i></div>
 <div id="sheet">
 <div class="stat" id="stat"></div><div class="stat" id="dbg"></div>
 <div class="leg"><span>Odznak:</span><span><b>★</b> 100 % bezlepkové</span><span><b>◐</b> celiac menu, overiť</span><span><b>○</b> len možnosti</span><span>sivý obrys = zaujímavosť</span></div>
 <div id="list"></div>
-<div class="stat" style="margin-top:12px">Mapové dáta © prispievatelia OpenStreetMap (ODbL). Popisy a fotky z Wikipédie, keď si online. Verzia 2026-12-19.2</div>
+<div class="stat" style="margin-top:12px">Mapové dáta © prispievatelia OpenStreetMap (ODbL). Popisy a fotky z Wikipédie, keď si online. Verzia 2026-12-19.3</div>
 </div>
+<div id="hp" hidden><button id="hpx">× Zavrieť</button>
+<h2>Ako to funguje</h2>
+<ul class="big">
+<li><b>Mapa:</b> posun jedným prstom, priblíženie a otočenie dvoma prstami. Tlačidlo ▲ vráti sever.</li>
+<li><b>Ikony:</b> zelený obrys je bezlepkový podnik, sivý obrys zaujímavosť. Odznak <b>★</b> = úplne bezlepkové, <b>◐</b> = celiac menu (overiť prípravu), <b>○</b> = len možnosti (riziko kontaminácie), <b>■</b> = obchod. Číslo na ikone znamená, že tam je viac miest.</li>
+<li><b>Ťuknutie na ikonu</b> otvorí podrobnosti, odkazy a poznámku. Zbledlá ikona znamená, že je miesto práve zatvorené.</li>
+<li><b>⚙ Filter:</b> označ, čo chceš vidieť. Keď nie je nič označené, vidíš všetko.</li>
+<li><b>Dlhé podržanie prsta na mape</b> pridá vlastné miesto. Cez ☰ → Pridať miesto môžeš vložiť odkaz alebo súradnice z Google Máp.</li>
+<li><b>Lišta pod mapou:</b> ťuknutím skryješ zoznam, ťahom meníš jeho výšku.</li>
+<li><b>☰ Menu:</b> stiahnutie mesta pre offline, obnova dát, karta pre čašníka.</li>
+</ul>
+<p>Údaje sú z verejných zdrojov a môžu byť zastarané alebo nepresné. Pred jedlom vždy zavolaj a opýtaj sa na prípravu a krížovú kontamináciu.</p></div>
 <div id="wc" hidden><button id="wcx">× Zavrieť</button>
 <h2 lang="en">I have coeliac disease</h2>
 <p lang="en" class="big">I must eat strictly gluten-free food. Even a small amount of gluten (crumbs, a shared fryer, shared pasta water) makes me ill. Please check with the kitchen:</p>
@@ -102,7 +129,7 @@ var CAT={restaurant:["🍽️","reštaurácia"],cafe:["☕","kaviareň"],fastfoo
 var RV={"+":"dobré.","~":"prevažne dobré, ale s výhradou.","?":"málo údajov."};
 var KD=[[/alžbet|elisabeth/i,"Najväčší gotický chrám na Slovensku, dominanta Hlavnej ulice."],[/spievaj|singing/i,"Hudobná fontána pred Štátnym divadlom."],[/urban/i,"Zvonica pri dóme sv. Alžbety."],[/jakab/i,"Neogotický palác z konca 19. storočia."],[/botanick|botanic/i,"Botanická záhrada."]];
 var TN={g:"100 % bezlepkové",y:"Celiac menu, overiť prípravu",s:"Len možnosti, riziko neznáme",b:"Obchod",a:"Zaujímavosť"},SY={g:"★",y:"◐",s:"○",b:"■",a:"◆"};
-var VER="2026-12-19.2",TW=0.015,TH=0.01,OFF={};
+var VER="2026-12-19.3",TW=0.015,TH=0.01,OFF={};
 try{OFF=JSON.parse(localStorage.getItem("cf")||"{}")}catch(e){}
 var FS={cat:{},tier:{},fav:0,open:0},FAV={},OWN=[],ap=null,lpt=0;
 try{var f0=JSON.parse(localStorage.getItem("flt2")||"null");if(f0&&f0.cat)FS=f0}catch(e){}
@@ -113,7 +140,8 @@ try{U=JSON.parse(localStorage.getItem("u")||"{}")}catch(e){}
 var cv=document.getElementById("cv"),ctx=cv.getContext("2d"),off=document.createElement("canvas"),octx=off.getContext("2d");
 function $(i){return document.getElementById(i)}
 function el(t,c){var e=document.createElement(t);if(c)e.className=c;return e}
-function dbg(t){$("dbg").textContent=t}
+var tto=0;
+function dbg(t){$("dbg").textContent=t;var e=$("tt");e.textContent=t;e.style.opacity=1;clearTimeout(tto);tto=setTimeout(function(){e.style.opacity=0},4500)}
 window.onerror=function(m){dbg("Chyba: "+m)};
 function kdesc(n){for(var i=0;i<KD.length;i++)if(KD[i][0].test(n))return KD[i][1];return""}
 function db(){return new Promise(function(r,j){var q=indexedDB.open("celiac",1);q.onupgradeneeded=function(){q.result.createObjectStore("kv")};q.onsuccess=function(){r(q.result)};q.onerror=j})}
@@ -411,11 +439,19 @@ $("px").onclick=hide;
 $("ac").innerHTML=Object.keys(CAT).map(function(k){return"<option value='"+k+"'>"+CAT[k][0]+" "+CAT[k][1]+"</option>"}).join("");$("ac").value="restaurant";
 $("ac").onchange=function(){var a=ATC.indexOf(this.value)>-1;if(a)$("at").value="a";else if($("at").value==="a")$("at").value="s"};
 $("acn").onclick=function(){$("addp").hidden=true};
+$("ag").oninput=function(){var r=parseG(this.value),m=$("agm");
+ if(r.la!=null){ap={la:r.la,lo:r.lo};apLink=true;if(r.n&&!$("an").value)$("an").value=r.n;m.textContent="Poloha načítaná: "+r.la.toFixed(5)+", "+r.lo.toFixed(5)}
+ else if(r.short)m.textContent="Toto je skrátený odkaz a ten sa v appke nedá rozbaliť. Otvor ho v prehliadači a skopíruj dlhý odkaz z adresného riadku, alebo v Google Mapách podrž prst na mieste a skopíruj súradnice.";
+ else if(this.value.trim())m.textContent="V texte som nenašiel súradnice."}
 $("asv").onclick=function(){var n=$("an").value.trim();if(!n||!ap){$("an").focus();return}
  var p={c:city,n:n,cat:$("ac").value,t:$("at").value,la:ap.la,lo:ap.lo,k:"",a:"",m:$("am").value.trim()||"Moje miesto.",own:1};
- OWN.push(p);saveOwn();AP=null;$("addp").hidden=true;render();show(p)};
+ OWN.push(p);saveOwn();AP=null;$("addp").hidden=true;if(apLink){V.x=p.lo*K;V.y=p.la;V.s=Math.max(V.s,cv.clientHeight/0.012);dirty=true}render();show(p);need()};
+$("menub").onclick=function(){var m=$("mp");m.hidden=!m.hidden;$("fp").hidden=true};
+$("mp").onclick=function(e){if(e.target.closest("button"))this.hidden=true};
+$("addb").onclick=function(){addPlace(cv.clientWidth/2,cv.clientHeight/2)};
+$("helpb").onclick=function(){$("hp").hidden=false};$("hpx").onclick=function(){$("hp").hidden=true};
 $("cardb").onclick=function(){$("wc").hidden=false};$("wcx").onclick=function(){$("wc").hidden=true};
-$("flt").onclick=function(){var fp=$("fp");if(fp.hidden){buildFp();fp.hidden=false}else fp.hidden=true};
+$("flt").onclick=function(){var fp=$("fp");$("mp").hidden=true;if(fp.hidden){buildFp();fp.hidden=false}else fp.hidden=true};
 $("loc").onclick=function(){
  var st=$("stat");
  if(me){V.x=me.lo*K;V.y=me.la;dirty=true;draw();need();return}
@@ -428,8 +464,16 @@ $("loc").onclick=function(){
   render();
  },function(e){st.textContent=e.code===1?"Poloha zamietnutá. Povoľ ju v nastaveniach prehliadača.":"Polohu sa nepodarilo zistiť."},{enableHighAccuracy:true,maximumAge:10000,timeout:20000});
 };
+function parseG(s){
+ s=(s||"").trim();var r={};
+ var m=s.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/)||s.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/)||s.match(/[?&](?:q|ll|query|destination|center)=(-?\d+\.\d+)(?:,|%2C)\s*(-?\d+\.\d+)/)||s.match(/^\s*(-?\d{1,3}\.\d+)\s*[,;\s]\s*(-?\d{1,3}\.\d+)\s*$/);
+ if(m){var la=+m[1],lo=+m[2];if(Math.abs(la)<=90&&Math.abs(lo)<=180){r.la=la;r.lo=lo}}
+ var n=s.match(/\/place\/([^/@?]+)/);if(n){try{r.n=decodeURIComponent(n[1].replace(/\+/g," "))}catch(e){r.n=n[1].replace(/\+/g," ")}}
+ r.short=/goo\.gl|maps\.app/i.test(s);return r;
+}
+var apLink=false;
 function sc2ll(x,y){var W=cv.clientWidth,H=cv.clientHeight,ox=x-W/2,oy=y-H/2,c=Math.cos(B),n=Math.sin(B),dx=ox*c+oy*n,dy=-ox*n+oy*c;return{la:V.y-dy/V.s,lo:(V.x+dx/V.s)/K}}
-function addPlace(x,y){ap=sc2ll(x,y);$("an").value="";$("am").value="";$("fp").hidden=true;$("addp").hidden=false;$("an").focus()}
+function addPlace(x,y){ap=sc2ll(x,y);apLink=false;$("an").value="";$("am").value="";$("ag").value="";$("agm").textContent="Poloha: stred mapy alebo miesto, kde si držal prst.";$("fp").hidden=true;$("mp").hidden=true;$("addp").hidden=false;$("an").focus()}
 cv.addEventListener("pointerdown",function(e){cv.setPointerCapture(e.pointerId);var q=ptr[e.pointerId]={x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY,t:Date.now()};
  clearTimeout(lpt);lpt=setTimeout(function(){var p=ptr[e.pointerId];if(p&&Object.keys(ptr).length===1&&Math.hypot(p.x-p.x0,p.y-p.y0)<8){p.lp=1;var r=cv.getBoundingClientRect();addPlace(p.x0-r.left,p.y0-r.top)}},650)});
 cv.addEventListener("pointermove",function(e){
